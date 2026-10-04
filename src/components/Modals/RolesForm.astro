@@ -1,0 +1,95 @@
+---
+import GenerateID from "@/lib/astro/GenerateID";
+import type { Role } from "@/types";
+import Button from "../Button.astro";
+import Input from "../Input.astro";
+import Modal from "../Modal.astro";
+
+import "@/styles/modal.scss";
+
+const action: string = Astro.props.action;
+const id: string = Astro.props.id || GenerateID("modal");
+const text = Astro.props.text;
+const data: Role | undefined = Astro.props.data;
+const projectID: string = Astro.props.projectID;
+---
+
+<Modal id={id}>
+    <label slot="button"> {text}</label>
+    <inline-element>
+        <section>
+            <form
+                data-action={action}
+                data-project={projectID}
+                data-id={data?.roleID}
+            >
+                <div>
+                    <label for="roleName">Role name</label>
+                    <Input
+                        id="roleName"
+                        name="roleName"
+                        autocomplete="off"
+                        value={data?.roleName}
+                        required
+                    />
+                </div>
+
+                <div>
+                    <label for="permission">Permission</label>
+                    <Input
+                        id="permission"
+                        name="permission"
+                        value={data?.permissions}
+                    />
+                </div>
+
+                <div>
+                    <Button type="submit">
+                        {action === "add" ? "Add Role" : "Save changes"}
+                    </Button>
+                    <Button type="button" commandfor={id} command="close"
+                        >Cancel</Button
+                    >
+                </div>
+            </form>
+        </section>
+    </inline-element>
+</Modal>
+
+<script type="module">
+    import { actions } from "astro:actions";
+
+    class InlineElement extends HTMLElement {
+        connectedCallback() {
+            const form = this.querySelector("form");
+            const action = form.dataset.action;
+            form.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                window.SetLoading(true);
+                const payload: any = Object.fromEntries(
+                    new FormData(form).entries()
+                );
+                payload.projectID = form.dataset.project;
+
+                if (action === "add") {
+                    const error = await window.ActionError(
+                        actions.Roles.Add(payload)
+                    );
+                    window.SetLoading(false);
+                    if (error) return window.Alert(error);
+                    location.reload();
+                } else {
+                    payload.roleID = form.dataset.id;
+                    const error = await window.ActionError(
+                        actions.Roles.Edit(payload)
+                    );
+                    window.SetLoading(false);
+                    if (error) return window.Alert(error);
+                    location.reload();
+                }
+            });
+        }
+    }
+    if (!customElements.get("inline-element"))
+        customElements.define("inline-element", InlineElement);
+</script>

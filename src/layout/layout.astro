@@ -1,0 +1,145 @@
+---
+import SideBar from "@/components/SideBar.astro";
+import DataLoader from "@/lib/astro/DataLoader";
+import GetAllProjects from "@/lib/Projects/GetAllProjects";
+
+import "@/styles/main.scss";
+import "@/styles/modal.scss";
+
+const projects = await DataLoader(Astro, "allProjects", GetAllProjects);
+
+Astro.locals.projects = projects;
+const title = Astro.props.title;
+const description = Astro.props.description;
+---
+
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>{title ? title + " · Access Control" : "Access Control"}</title>
+        <script is:inline>
+            const saved = localStorage.getItem("theme");
+            if (saved) document.documentElement.dataset.theme = saved;
+        </script>
+    </head>
+    <body>
+        <SideBar />
+        <main>
+            <header>
+                {title && <h1>{title}</h1>}
+                {description && <p>{description}</p>}
+            </header>
+            <slot />
+        </main>
+        <div id="loading">
+            <div class="spinner"> </div>
+        </div>
+
+        <dialog id="confirm">
+            <form method="dialog">
+                <p id="confirm-text"></p>
+                <div>
+                    <button value="cancel">Cancel</button>
+                    <button value="ok">Confirm</button>
+                </div>
+            </form>
+        </dialog>
+
+        <dialog id="alert">
+            <form method="dialog">
+                <p id="alert-text"></p>
+                <div>
+                    <button value="ok">OK</button>
+                </div>
+            </form>
+        </dialog>
+
+        <script>
+            window.SetLoading = (isLoading: boolean) => {
+                const loading = document.getElementById("loading");
+                if (loading) {
+                    loading.style.display = isLoading ? "flex" : "none";
+                }
+                document
+                    .querySelectorAll("dialog")
+                    .forEach((dialog) => dialog.close());
+            };
+
+            window.Confirm = (text: string) =>
+                new Promise<boolean>((resolve) => {
+                    const dialog = document.getElementById("confirm");
+                    const label = document.getElementById("confirm-text");
+                    if (!dialog || !label) return resolve(false);
+                    label.textContent = text;
+                    dialog.returnValue = "";
+                    dialog.addEventListener(
+                        "close",
+                        () => resolve(dialog.returnValue === "ok"),
+                        { once: true }
+                    );
+                    if (!dialog.open) dialog.showModal();
+                });
+
+            window.Alert = (text: string) => {
+                const dialog = document.getElementById("alert");
+                const label = document.getElementById("alert-text");
+                if (!dialog || !label) return;
+                label.textContent = text;
+                if (!dialog.open) dialog.showModal();
+            };
+
+            window.ActionError = async (action: Promise<any>) => {
+                const { error } = await action;
+                if (!error) return null;
+                const code = error.code || "INTERNAL_SERVER_ERROR";
+                return `${code}: ${error.message || "Request failed"}`;
+            };
+        </script>
+
+        <style lang="scss">
+            header {
+                margin-bottom: 4px;
+
+                h1 {
+                    margin: 0;
+                    font-size: 24px;
+                    font-weight: 600;
+                }
+
+                p {
+                    margin: 4px 0 0;
+                    color: var(--text-muted);
+                    font-size: var(--fs-sm);
+                }
+            }
+
+            .spinner {
+                width: 40px;
+                height: 40px;
+                border: 4px solid var(--inset-hi);
+                border-top-color: var(--accent-strong);
+                border-radius: 50%;
+                animation: spin 1s linear infinite;
+            }
+
+            #loading {
+                position: fixed;
+                inset: 0;
+                display: none;
+                justify-content: center;
+                align-items: center;
+                background: var(--backdrop);
+                backdrop-filter: blur(2px);
+                z-index: 10;
+            }
+
+            @keyframes spin {
+                to {
+                    transform: rotate(360deg);
+                }
+            }
+        </style>
+    </body>
+</html>

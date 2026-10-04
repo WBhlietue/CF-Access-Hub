@@ -1,0 +1,113 @@
+---
+import Layout from "@/layout/layout.astro";
+import CanWritePermission from "@/lib/Auth/CanWritePermission";
+import GetAllRoles from "@/lib/Roles/GetAllRoles";
+import GetAllUsers from "@/lib/Users/GetAllUsers";
+import MemberForm from "@/components/Modals/MemberForm.astro";
+import GetMembers from "@/lib/Members/GetMembers";
+import Button from "@/components/Button.astro";
+import type { Member, Role, User } from "@/types";
+
+import "@/styles/table.scss";
+
+const canWrite = await CanWritePermission(Astro.locals);
+const projectID = Astro.locals.projectID;
+const appID = Astro.locals.appID;
+
+const roles = canWrite ? await GetAllRoles(projectID) : null;
+const users = canWrite ? await GetAllUsers() : null;
+
+const roleList: Role[] = roles?.success ? roles.data : [];
+const userList: User[] = users?.success ? users.data : [];
+
+const members = await GetMembers(projectID);
+const memberList: Member[] = members.success ? members.data : [];
+---
+
+<Layout title="Members" description="Members of project">
+    {
+        canWrite && (
+            <MemberForm
+                action="add"
+                roles={roleList}
+                text="Add Member"
+                projectID={projectID}
+                user={userList}
+            />
+        )
+    }
+
+    <table>
+        <thead>
+            <tr>
+                <th>User Name</th>
+                <th>Email</th>
+                <th>Role Name</th>
+                {canWrite && <th />}
+            </tr>
+        </thead>
+        <tbody>
+            {
+                memberList.map((m) => (
+                    <tr>
+                        <td>{m.userName}</td>
+                        <td>{m.email}</td>
+                        <td>{m.roleName}</td>
+                        {canWrite && (
+                            <td>
+                                <Button
+                                    class="row-delete"
+                                    data-project={projectID}
+                                    data-email={m.email}
+                                    data-app={appID}
+                                >
+                                    Delete
+                                </Button>
+                                <MemberForm
+                                    action="edit"
+                                    text="Edit"
+                                    roles={roleList}
+                                    projectID={projectID}
+                                    user={userList}
+                                    data={m}
+                                />
+                            </td>
+                        )}
+                    </tr>
+                ))
+            }
+        </tbody>
+    </table>
+
+    {members.success ? null : <p class="muted">{members.data}</p>}
+</Layout>
+
+{
+    canWrite && (
+        <script type="module">
+            import { actions } from "astro:actions";
+
+            document.querySelectorAll(".row-delete").forEach((i) => {
+                i.addEventListener("click", async () => {
+                    if (
+                        !(await window.Confirm(
+                            `Remove ${i.dataset.email} from this project? Their Access access is revoked too.`
+                        ))
+                    )
+                        return;
+                    window.SetLoading(true);
+                    const error = await window.ActionError(
+                        actions.Member.Delete({
+                            email: i.dataset.email,
+                            projectID: i.dataset.project,
+                            appID: i.dataset.app,
+                        })
+                    );
+                    window.SetLoading(false);
+                    if (error) return window.Alert(error);
+                    location.reload();
+                });
+            });
+        </script>
+    )
+}

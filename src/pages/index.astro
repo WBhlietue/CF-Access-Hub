@@ -1,0 +1,70 @@
+---
+import Layout from "@/layout/layout.astro";
+import GetStats from "@/lib/Stats/GetStats";
+import GetProjectStats from "@/lib/Stats/GetProjectStats";
+import type { ProjectStat, Stats } from "@/types";
+
+import "@/styles/card.scss";
+import "@/styles/table.scss";
+
+const stats = await GetStats();
+const counts: Stats = stats.success
+    ? stats.data[0]
+    : { projects: 0, roles: 0, users: 0, members: 0 };
+
+const overview = await GetProjectStats();
+const projects: ProjectStat[] = overview.success ? overview.data : [];
+---
+
+<Layout title="Overview" description="Basic numbers of this panel">
+    <section class="stats">
+        <article class="stat">
+            <span class="stat__num">{counts.projects}</span>
+            <span class="stat__label">Projects</span>
+        </article>
+        <article class="stat">
+            <span class="stat__num">{counts.roles}</span>
+            <span class="stat__label">Roles</span>
+        </article>
+        <article class="stat">
+            <span class="stat__num">{counts.users}</span>
+            <span class="stat__label">Users</span>
+        </article>
+        <article class="stat">
+            <span class="stat__num">{counts.members}</span>
+            <span class="stat__label">Members</span>
+        </article>
+    </section>
+
+    <section class="panel">
+        <h2>Per project</h2>
+        {
+            projects.length === 0 ? (
+                <p class="muted">No projects yet. Please add a project.</p>
+            ) : (
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Project</th>
+                            <th>Roles</th>
+                            <th>Members</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {projects.map((p) => (
+                            <tr>
+                                <td>
+                                    <a href={`/projects/${p.name}`}>{p.name}</a>
+                                </td>
+                                <td>{p.roles}</td>
+                                <td>{p.members}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            )
+        }
+    </section>
+
+    {stats.success ? null : <p class="muted">{stats.data}</p>}
+</Layout>

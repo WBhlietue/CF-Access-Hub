@@ -1,0 +1,31 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"compatibility_date": "2026-09-15",
+	"compatibility_flags": [
+		"global_fetch_strictly_public"
+	],
+	"name": "cf-access-hub-manager",
+	"main": "src/fetch.ts",
+	"assets": {
+		"directory": "./dist",
+		"binding": "ASSETS"
+	},
+	"observability": {
+		"enabled": true,
+		"logs": {
+			"enabled": true,
+			"head_sampling_rate": 1.0,
+			"invocation_logs": true
+		}
+	},
+	"vars": {
+		"PROJECT_ID": "cf-access-hub-manager",
+	},
+	"d1_databases": [
+		{
+			"binding": "admins",
+			"database_name": "admins",
+			"migrations_dir": "migrations",
+		}
+	],
+}

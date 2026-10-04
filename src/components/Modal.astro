@@ -1,0 +1,11 @@
+---
+import "@/styles/modal.scss";
+
+const id = Astro.props.id
+---
+<button class="modal-trigger" commandfor={id} command="show-modal">
+    <slot name="button"></slot>
+</button>
+<dialog id={id}>
+    <slot ></slot>
+</dialog>

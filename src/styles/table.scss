@@ -1,0 +1,100 @@
+table {
+    width: 100%;
+    margin-top: 18px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    border-collapse: separate;
+    border-spacing: 0;
+    background: var(--bg-surface);
+    font-size: var(--fs-sm);
+    overflow: hidden;
+    animation: rise 0.28s var(--ease) both;
+}
+
+thead th {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border-strong);
+    background: var(--bg-raised);
+    color: var(--text-muted);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+tbody td {
+    padding: 11px 14px;
+    border-top: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    vertical-align: middle;
+}
+
+tbody tr {
+    transition: background-color 0.16s linear;
+
+    &:first-child td {
+        border-top: 0;
+    }
+
+    &:hover {
+        background: var(--bg-hover);
+    }
+}
+
+tbody td:first-child {
+    color: var(--text-primary);
+}
+
+td:has(button) {
+    text-align: right;
+    white-space: nowrap;
+}
+
+td > * + *:not(dialog) {
+    margin-left: 6px;
+}
+
+td button.modal-trigger,
+td button.row-delete {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 70px;
+    min-height: 30px;
+    padding: 0 11px;
+    border-radius: var(--radius-sm);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+td button.row-delete {
+    border: 1px solid var(--danger-btn-border);
+    background: var(--danger-btn);
+    box-shadow: 0 6px 16px -10px var(--danger-btn-glow);
+    color: #fff;
+
+    &:hover:not(:disabled) {
+        filter: brightness(1.08);
+    }
+
+    &:active:not(:disabled) {
+        transform: translateY(1px);
+    }
+
+    &:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 3px var(--danger-btn-glow);
+    }
+}
+
+@media (max-width: 720px) {
+    table {
+        display: block;
+        overflow-x: auto;
+        white-space: nowrap;
+    }
+}

@@ -1,0 +1,118 @@
+---
+import GetWorkerList from "@/lib/Cloudflare/worker/GetWorkerList";
+import Layout from "@/layout/layout.astro";
+import GetAllProjects from "@/lib/Projects/GetAllProjects";
+import DataLoader from "@/lib/astro/DataLoader";
+import CanWritePermission from "@/lib/Auth/CanWritePermission";
+import ProjectForm from "@/components/Modals/ProjectForm.astro";
+import Button from "@/components/Button.astro";
+import { env } from "cloudflare:workers";
+import type { Project, Worker } from "@/types";
+
+import "@/styles/table.scss";
+
+const panelProjectID = env.PROJECT_ID;
+const canWrite = await CanWritePermission(Astro.locals);
+
+const result = await DataLoader(Astro, "allProjects", GetAllProjects);
+const projects: Project[] = result.success ? result.data : [];
+
+const workers = canWrite ? await GetWorkerList() : null;
+const workerList: Worker[] = workers?.success ? workers.data : [];
+
+const noExistProject: string[] = workerList
+    .filter((w) => !projects.some((p) => p.projectID === w.id))
+    .map((w) => w.id);
+---
+
+<Layout title="Projects" description="Add and remove projects">
+    {
+        canWrite && (
+            <ProjectForm
+                action="add"
+                noExistProject={noExistProject}
+                text="Add Project"
+            />
+        )
+    }
+
+    <section>
+        {
+            projects.length === 0 ? (
+                <p class="muted">No projects yet. Please add a project.</p>
+            ) : (
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Worker</th>
+                            <th>Name</th>
+                            <th>Description</th>
+                            {canWrite && <th />}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {projects.map((p) => (
+                            <tr>
+                                <td>{p.projectID}</td>
+                                <td>
+                                    <a href={`/projects/${p.name}`}>{p.name}</a>
+                                </td>
+                                <td>{p.description || "—"}</td>
+                                {canWrite && (
+                                    <td>
+                                        {p.projectID === panelProjectID ? null : (
+                                            <Button
+                                                class="row-delete"
+                                                data-id={p.projectID}
+                                                data-app={p.appID}
+                                            >
+                                                Delete
+                                            </Button>
+                                        )}
+                                        <ProjectForm
+                                            action="edit"
+                                            noExistProject={noExistProject}
+                                            text="Edit"
+                                            data={p}
+                                        />
+                                    </td>
+                                )}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            )
+        }
+    </section>
+
+    {result.success ? null : <p class="muted">{result.data}</p>}
+</Layout>
+
+{
+    canWrite && (
+        <script type="module">
+            import { actions } from "astro:actions";
+
+            document.querySelectorAll(".row-delete").forEach((i) => {
+                i.addEventListener("click", async () => {
+                    if (
+                        !(await window.Confirm(
+                            `Delete project ${i.dataset.id}? Its Access app will be removed too.`
+                        ))
+                    )
+                        return;
+                    window.SetLoading(true);
+                    const error = await window.ActionError(
+                        actions.Project.Delete({
+                            projectID: i.dataset.id,
+                            appID: i.dataset.app,
+                        })
+                    );
+                    window.SetLoading(false);
+                    if (error) return window.Alert(error);
+                    location.reload();
+                });
+            });
+        </script>
+    )
+}

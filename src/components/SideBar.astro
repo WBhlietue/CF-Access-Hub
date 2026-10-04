@@ -1,0 +1,657 @@
+---
+import DataLoader from "@/lib/astro/DataLoader";
+import GetAllProjects from "@/lib/Projects/GetAllProjects";
+import type { Project } from "@/types";
+import { env } from "cloudflare:workers";
+
+const allProjects = await DataLoader(Astro, "allProjects", GetAllProjects);
+const projects: Project[] = allProjects.success ? allProjects.data : [];
+const projectNames = projects.map((p) => p.name);
+
+const user = Astro.locals.user ?? {};
+const email: string = user.email ?? "unknown@localhost";
+
+const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
+const pathname = Astro.url.pathname.replace(/\/+$/, "") || "/";
+
+const isProjectOpen = (name: string) => {
+    const prefix = `${base}/projects/${name}`;
+
+    return pathname === prefix || pathname.startsWith(`${prefix}/`);
+};
+
+const isActive = (href: string) => {
+    const target = href.replace(/\/+$/, "") || "/";
+    return pathname === target;
+};
+
+const navItems = [
+    { href: "/", label: "Home" },
+    { href: "/admins", label: "Admins" },
+    { href: "/users", label: "Users" },
+    { href: "/projects", label: "Project Management" },
+];
+
+const projectPages = [
+    { path: "", label: "Overview" },
+    { path: "/roles", label: "Roles" },
+    { path: "/members", label: "Members" },
+    { path: "/path", label: "Paths" },
+];
+---
+
+<aside transition:persist="">
+    <header>
+        <a class="brand" href="/">
+            <span class="brand__mark" aria-hidden="true">CF</span>
+            <span class="brand__text">
+                <strong class="brand__name">Access Control</strong>
+                <span class="brand__meta">Cloudflare Access</span>
+            </span>
+        </a>
+    </header>
+
+    <nav>
+        <ul>
+            {
+                navItems.map((item) => (
+                    <li>
+                        <a
+                            href={item.href}
+                            aria-current={
+                                isActive(item.href) ? "page" : undefined
+                            }
+                        >
+                            {item.label}
+                        </a>
+                    </li>
+                ))
+            }
+            {
+                projectNames.map((name) => {
+                    const overview = `/projects/${name}`;
+                    const open = isProjectOpen(name);
+                    return (
+                        <li>
+                            <details open={open}>
+                                <summary
+                                    aria-current={open ? "true" : undefined}
+                                >
+                                    {name}
+                                </summary>
+                                <ul>
+                                    {projectPages.map((page) => {
+                                        const href = `${overview}${page.path}`;
+                                        return (
+                                            <li>
+                                                <a
+                                                    href={href}
+                                                    aria-current={
+                                                        isActive(href)
+                                                            ? "page"
+                                                            : undefined
+                                                    }
+                                                >
+                                                    {page.label}
+                                                </a>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </details>
+                        </li>
+                    );
+                })
+            }
+        </ul>
+    </nav>
+
+    <!-- ============================ Footer ============================ -->
+    <footer>
+        <div class="footer__row">
+            <a class="project-stat" href="/projects">
+                <span class="project-stat__num">{projects.length}</span>
+                <span class="project-stat__label">Projects</span>
+            </a>
+            <button
+                id="theme-toggle"
+                class="theme-toggle"
+                type="button"
+                aria-label="Toggle color theme"
+            >
+                Theme
+            </button>
+        </div>
+        <div class="account">
+            <span class="account__mail" title={email}>{email}</span>
+            <a class="account__out">Sign out</a>
+        </div>
+    </footer>
+</aside>
+
+<style lang="scss">
+    aside {
+        position: sticky;
+        top: 0;
+        flex: 0 0 auto;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+
+        width: var(--sidebar-width);
+        height: 100vh;
+        overflow: hidden;
+        overscroll-behavior: contain;
+
+        margin: 0;
+        padding: 16px 0 14px;
+
+        background:
+            radial-gradient(
+                120% 90% at 0% 0%,
+                var(--sidebar-glow),
+                transparent 62%
+            ),
+            var(--sidebar-bg);
+        border-right: 1px solid var(--border-subtle);
+        box-shadow:
+            inset -1px 0 0 var(--inset-hi),
+            var(--shadow-sidebar);
+        color: var(--text-secondary);
+        font-size: var(--fs-sm);
+        line-height: 1.5;
+        user-select: none;
+        transition:
+            background-color 0.2s linear,
+            border-color 0.2s linear;
+    }
+
+    header {
+        padding: 0 var(--sidebar-pad-x) 14px;
+        margin-bottom: 4px;
+        border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        min-width: 0;
+        padding: 2px;
+        border-radius: var(--radius-sm);
+        text-decoration: none;
+        transition: background-color 0.16s linear;
+
+        &:hover {
+            background: var(--bg-hover);
+        }
+
+        &:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 2px var(--accent-glow);
+        }
+    }
+
+    .brand__mark {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        background: linear-gradient(145deg, #3f7dff, #7b5cff);
+        box-shadow:
+            0 6px 16px -8px var(--accent-glow),
+            inset 0 1px 0 rgba(255, 255, 255, 0.28);
+        color: #fff;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+    }
+
+    .brand__text {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .brand__name {
+        overflow: hidden;
+        color: var(--text-primary);
+        font-size: var(--fs-md);
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .brand__meta {
+        overflow: hidden;
+        color: var(--text-muted);
+        font-size: 11.5px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    nav {
+        min-height: 0;
+        padding: 10px var(--sidebar-pad-x) 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+
+        scrollbar-width: thin;
+        scrollbar-color: var(--border-strong) transparent;
+
+        &::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        &::-webkit-scrollbar-thumb {
+            background: var(--border-strong);
+            border-radius: 99px;
+
+            &:hover {
+                background: var(--border-hover);
+            }
+        }
+    }
+
+    nav ul {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    nav a {
+        position: relative;
+        display: flex;
+        align-items: center;
+        min-height: 38px;
+        padding: 8px 12px;
+        border-radius: var(--radius-sm);
+        color: var(--text-secondary);
+        font-size: var(--fs-sm);
+        font-weight: 500;
+        text-decoration: none;
+        white-space: nowrap;
+        transition:
+            background-color 0.16s linear,
+            color 0.16s linear,
+            transform 0.16s var(--ease);
+
+        &::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 50%;
+            width: 3px;
+            height: 0;
+            border-radius: 0 3px 3px 0;
+            background: var(--accent);
+            box-shadow: 0 0 12px var(--accent-glow);
+            transform: translateY(-50%);
+            transition: height 0.2s var(--ease);
+        }
+
+        &:hover {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+        }
+
+        &:active {
+            transform: translateY(1px);
+        }
+
+        &:focus-visible {
+            outline: none;
+            box-shadow:
+                0 0 0 1px var(--bg-canvas),
+                0 0 0 3px var(--accent-glow);
+        }
+    }
+
+    details {
+        border-radius: var(--radius-sm);
+
+        &[open] {
+            background: var(--bg-hover);
+        }
+    }
+
+    summary {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 38px;
+        padding: 8px 12px;
+        border-radius: var(--radius-sm);
+        color: var(--text-secondary);
+        font-size: var(--fs-sm);
+        font-weight: 500;
+        cursor: pointer;
+        list-style: none;
+        transition:
+            background-color 0.16s linear,
+            color 0.16s linear;
+
+        &::-webkit-details-marker {
+            display: none;
+        }
+
+        &::before {
+            content: "";
+            flex: none;
+            width: 5px;
+            height: 5px;
+            border-right: 1.5px solid currentcolor;
+            border-bottom: 1.5px solid currentcolor;
+            opacity: 0.7;
+            transform: rotate(-45deg);
+            transform-origin: 60% 60%;
+            transition: transform 0.2s var(--ease);
+        }
+
+        &:hover {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+        }
+
+        &:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 2px var(--accent-glow);
+        }
+    }
+
+    summary[aria-current="true"] {
+        color: var(--text-primary);
+        font-weight: 600;
+    }
+
+    details[open] > summary {
+        color: var(--text-primary);
+
+        &::before {
+            transform: rotate(45deg);
+        }
+    }
+
+    details > ul {
+        position: relative;
+        margin: 2px 0 6px 17px;
+        padding: 2px 0 2px 11px;
+        border-left: 1px solid var(--border-subtle);
+
+        > li {
+            position: relative;
+            border-radius: var(--radius-sm);
+            transition: background-color 0.16s linear;
+
+            &:hover {
+                background: var(--bg-hover);
+            }
+        }
+    }
+
+    details > ul > li > a {
+        min-height: 32px;
+        padding: 5px 10px;
+        font-size: 12.5px;
+        color: var(--text-muted);
+
+        &::before {
+            left: -12px;
+            width: 9px;
+            height: 1px;
+            border-radius: 0;
+            background: var(--border-strong);
+            box-shadow: none;
+        }
+
+        &:hover {
+            background: transparent;
+            color: var(--text-primary);
+        }
+    }
+
+    details > ul > li:has(> a[aria-current="page"]) {
+        background: var(--accent-dim);
+        box-shadow: inset 0 0 0 1px rgba(76, 141, 255, 0.18);
+
+        &::before {
+            content: "";
+            position: absolute;
+            left: -11px;
+            top: 0;
+            width: 2px;
+            height: 100%;
+            border-radius: 2px;
+            background: var(--accent);
+            box-shadow: 0 0 10px var(--accent-glow);
+        }
+
+        > a {
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+    }
+
+    nav > ul > li > a[aria-current="page"] {
+        background: var(--accent-dim);
+        color: var(--text-primary);
+        font-weight: 600;
+        box-shadow: inset 0 0 0 1px rgba(76, 141, 255, 0.18);
+
+        &::before {
+            height: 60%;
+        }
+    }
+
+    footer {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 12px;
+        padding: 12px var(--sidebar-pad-x) 0;
+        border-top: 1px solid var(--border-subtle);
+    }
+
+    .footer__row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .theme-toggle {
+        flex: none;
+        padding: 3px 10px;
+        border: 1px solid var(--border-strong);
+        border-radius: 99px;
+        background: transparent;
+        color: var(--text-muted);
+        font: inherit;
+        font-size: 11.5px;
+        font-weight: 500;
+        cursor: pointer;
+        transition:
+            background-color 0.16s linear,
+            border-color 0.16s linear,
+            color 0.16s linear;
+
+        &:hover {
+            border-color: var(--border-hover);
+            background: var(--bg-hover);
+            color: var(--text-primary);
+        }
+
+        &:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 2px var(--accent-glow);
+        }
+    }
+
+    .project-stat {
+        display: flex;
+        align-items: baseline;
+        gap: 7px;
+        padding: 3px 2px;
+        color: inherit;
+        text-decoration: none;
+    }
+
+    .project-stat__num {
+        color: var(--text-primary);
+        font-family: var(--font-mono);
+        font-size: 15px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .project-stat__label {
+        color: var(--text-muted);
+        font-size: 11.5px;
+        letter-spacing: 0.02em;
+    }
+
+    .account {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .account__mail {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        color: var(--text-secondary);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        letter-spacing: -0.01em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .account__out {
+        flex: none;
+        padding: 3px 10px;
+        border: 1px solid transparent;
+        border-radius: 99px;
+        color: var(--text-muted);
+        font-size: 11.5px;
+        font-weight: 500;
+        text-decoration: none;
+        white-space: nowrap;
+        transition:
+            background-color 0.16s linear,
+            border-color 0.16s linear,
+            color 0.16s linear;
+
+        &:hover {
+            border-color: var(--danger);
+            background: var(--danger-dim);
+            color: var(--danger);
+        }
+
+        &:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 2px var(--accent-glow);
+        }
+    }
+
+    @media (max-width: 860px) {
+        aside {
+            position: static;
+            width: 100%;
+            height: auto;
+            border-right: 0;
+            border-bottom: 1px solid var(--border-subtle);
+            box-shadow: none;
+        }
+
+        nav {
+            max-height: 42vh;
+            padding-bottom: 10px;
+        }
+
+        footer {
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            margin-top: 6px;
+        }
+
+        .footer__row {
+            gap: 14px;
+        }
+
+        .account {
+            flex: 0 1 auto;
+        }
+    }
+</style>
+
+<script>
+    const normalize = (path: string) => path.replace(/\/+$/, "") || "/";
+
+    (document.querySelector(".account__out") as any).href =
+        "/cdn-cgi/access/logout";
+
+    const syncActiveState = () => {
+        const current = normalize(window.location.pathname);
+        const aside = document.querySelector("aside");
+        if (!aside) return;
+
+        aside.querySelectorAll("a[href]").forEach((a) => {
+            const href = normalize(
+                new URL((a as HTMLAnchorElement).href).pathname
+            );
+            if (href === current) {
+                a.setAttribute("aria-current", "page");
+            } else {
+                a.removeAttribute("aria-current");
+            }
+        });
+
+        aside.querySelectorAll("details").forEach((details) => {
+            const active = details.querySelector('a[aria-current="page"]');
+            details.open = Boolean(active);
+            const summary = details.querySelector("summary");
+            if (summary) {
+                if (active) summary.setAttribute("aria-current", "true");
+                else summary.removeAttribute("aria-current");
+            }
+        });
+    };
+
+    syncActiveState();
+    document.addEventListener("astro:page-load", syncActiveState);
+
+    const root = document.documentElement;
+    const toggle = document.getElementById("theme-toggle");
+
+    const isDark = () =>
+        root.dataset.theme
+            ? root.dataset.theme === "dark"
+            : !window.matchMedia("(prefers-color-scheme: light)").matches;
+
+    if (toggle) {
+        const paintToggle = () => {
+            const dark = isDark();
+            toggle.textContent = dark ? "Light" : "Dark";
+            toggle.setAttribute("aria-pressed", String(!dark));
+        };
+
+        toggle.addEventListener("click", () => {
+            root.dataset.theme = isDark() ? "light" : "dark";
+            localStorage.setItem("theme", root.dataset.theme);
+            paintToggle();
+        });
+
+        paintToggle();
+    }
+</script>

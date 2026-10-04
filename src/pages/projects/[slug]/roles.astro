@@ -1,0 +1,86 @@
+---
+import Layout from "@/layout/layout.astro";
+import GetAllRoles from "@/lib/Roles/GetAllRoles";
+import CanWritePermission from "@/lib/Auth/CanWritePermission";
+import RolesForm from "@/components/Modals/RolesForm.astro";
+import Button from "@/components/Button.astro";
+import type { Role } from "@/types";
+
+import "@/styles/table.scss";
+
+const name = Astro.params.slug;
+const projectID = Astro.locals.projectID;
+const canWrite = await CanWritePermission(Astro.locals);
+
+const roles = await GetAllRoles(projectID);
+const roleList: Role[] = roles.success ? roles.data : [];
+---
+
+<Layout title="Roles" description={"Role management of " + name + " project"}>
+    {
+        canWrite && (
+            <RolesForm action="add" text="Add Role" projectID={projectID} />
+        )
+    }
+
+    <table>
+        <thead>
+            <tr>
+                <th>Role Name</th>
+                <th>Permission</th>
+                {canWrite && <th />}
+            </tr>
+        </thead>
+        <tbody>
+            {
+                roleList.map((r) => (
+                    <tr>
+                        <td>{r.roleName}</td>
+                        <td>{r.permissions}</td>
+                        {canWrite && (
+                            <td>
+                                <Button class="row-delete" data-id={r.roleID}>
+                                    Delete
+                                </Button>
+                                <RolesForm
+                                    action="edit"
+                                    text="Edit"
+                                    data={r}
+                                    projectID={projectID}
+                                />
+                            </td>
+                        )}
+                    </tr>
+                ))
+            }
+        </tbody>
+    </table>
+
+    {roles.success ? null : <p class="muted">{roles.data}</p>}
+</Layout>
+
+{
+    canWrite && (
+        <script type="module">
+            import { actions } from "astro:actions";
+
+            document.querySelectorAll(".row-delete").forEach((i) => {
+                i.addEventListener("click", async () => {
+                    if (
+                        !(await window.Confirm(
+                            "Delete this role? Members using it must be removed first."
+                        ))
+                    )
+                        return;
+                    window.SetLoading(true);
+                    const error = await window.ActionError(
+                        actions.Roles.Delete({ roleID: i.dataset.id })
+                    );
+                    window.SetLoading(false);
+                    if (error) return window.Alert(error);
+                    location.reload();
+                });
+            });
+        </script>
+    )
+}

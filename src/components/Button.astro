@@ -1,0 +1,64 @@
+---
+const {...rest} = Astro.props
+---
+
+<button {...rest}>
+    <slot />
+</button>
+
+<style lang="scss">
+    button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 36px;
+        padding: 0 14px;
+        border: 1px solid rgba(76, 141, 255, 0.34);
+        border-radius: var(--radius-sm);
+        background: linear-gradient(180deg, #3f7dff, #2f6ae6);
+        box-shadow:
+            0 6px 16px -10px var(--accent-glow),
+            inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        color: #fff;
+        font: inherit;
+        font-size: var(--fs-sm);
+        font-weight: 500;
+        white-space: nowrap;
+        cursor: pointer;
+        transition:
+            filter 0.16s linear,
+            transform 0.16s var(--ease);
+
+        &:hover:not(:disabled) {
+            filter: brightness(1.08);
+        }
+
+        &:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+
+        &:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        &:disabled {
+            opacity: 0.45;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        &[command="close"] {
+            border-color: var(--border-strong);
+            background: var(--bg-hover);
+            box-shadow: none;
+            color: var(--text-secondary);
+
+            &:hover:not(:disabled) {
+                background: #1b2531;
+                color: var(--text-primary);
+            }
+        }
+    }
+</style>

@@ -1,0 +1,93 @@
+---
+import Button from "@/components/Button.astro";
+import PathForm from "@/components/Modals/PathForm.astro";
+import Layout from "@/layout/layout.astro";
+import CanWritePermission from "@/lib/Auth/CanWritePermission";
+import GetDomains from "@/lib/Cloudflare/worker/GetDomains";
+import GetPaths from "@/lib/Paths/GetPaths";
+
+import "@/styles/table.scss";
+
+const appID = Astro.locals.appID;
+const canWrite = await CanWritePermission(Astro.locals);
+
+const domains = canWrite ? await GetDomains(Astro.locals.projectID) : null;
+const domainList: string[] = domains?.success ? domains.data : [];
+
+const paths = await GetPaths(appID);
+const pathList: string[] = paths.success ? paths.data : [];
+---
+
+<Layout
+    title="Protect paths"
+    description="Protect paths of project using Cloudflare Access"
+>
+    {canWrite && <PathForm action="add" text="Add Path" data={{ domains: domainList }} />}
+
+    <table>
+        <thead>
+            <tr>
+                <th>Path</th>
+                {canWrite && <th />}
+            </tr>
+        </thead>
+        <tbody>
+            {
+                pathList.map((i) => (
+                    <tr>
+                        <td>{i}</td>
+                        {canWrite && (
+                            <td>
+                                {pathList.length <= 1 ? null : (
+                                    <Button
+                                        class="row-delete"
+                                        data-id={i}
+                                        data-app={appID}
+                                    >
+                                        Delete
+                                    </Button>
+                                )}
+                                <PathForm
+                                    action="edit"
+                                    text="Edit"
+                                    data={{ domains: domainList, uri: i }}
+                                />
+                            </td>
+                        )}
+                    </tr>
+                ))
+            }
+        </tbody>
+    </table>
+
+    {paths.success ? null : <p class="muted">{paths.data}</p>}
+</Layout>
+
+{
+    canWrite && (
+        <script type="module">
+            import { actions } from "astro:actions";
+
+            document.querySelectorAll(".row-delete").forEach((i) => {
+                i.addEventListener("click", async () => {
+                    if (
+                        !(await window.Confirm(
+                            `Remove protected path ${i.dataset.id}?`
+                        ))
+                    )
+                        return;
+                    window.SetLoading(true);
+                    const error = await window.ActionError(
+                        actions.Paths.Delete({
+                            appID: i.dataset.app,
+                            path: i.dataset.id,
+                        })
+                    );
+                    window.SetLoading(false);
+                    if (error) return window.Alert(error);
+                    location.reload();
+                });
+            });
+        </script>
+    )
+}

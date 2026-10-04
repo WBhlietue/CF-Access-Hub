@@ -1,0 +1,117 @@
+---
+import GenerateID from "@/lib/astro/GenerateID";
+import Button from "../Button.astro";
+import Input from "../Input.astro";
+import Modal from "../Modal.astro";
+
+import "@/styles/modal.scss";
+
+const action: string = Astro.props.action ?? "add";
+
+
+const id: string = Astro.props.id || GenerateID("modal");
+const text = Astro.props.text;
+const data = Astro.props.data;
+const domains: string[] = data?.domains ?? [];
+const appID = Astro.locals.appID;
+
+const uri: string = data?.uri ?? "";
+const scheme = uri.startsWith("https://")
+    ? "https://"
+    : uri.startsWith("http://")
+      ? "http://"
+      : "";
+const currentDomain =
+    domains.find((d) => uri == scheme + d || uri.startsWith(scheme + d + "/")) ??
+    domains[0] ??
+    "";
+const currentPath = uri.startsWith(scheme + currentDomain)
+    ? uri.slice((scheme + currentDomain).length)
+    : "";
+---
+
+<Modal id={id}>
+    <label slot="button"> {text}</label>
+    <inline-element>
+        <section>
+            <form
+                data-action={action}
+                data-app={appID}
+                data-current={uri}
+                data-scheme={scheme}
+            >
+                <div>
+                    <label for="domain">Domain</label>
+                    <select name="domain" id="domain" required>
+                        {
+                            domains.map((domain: string) => (
+                                <option
+                                    value={domain}
+                                    selected={domain === currentDomain}
+                                >
+                                    {domain}
+                                </option>
+                            ))
+                        }
+                    </select>
+                </div>
+
+                <div>
+                    <label for="path">Path</label>
+                    <Input
+                        id="path"
+                        name="path"
+                        autocomplete="off"
+                        placeholder="/admin"
+                        value={currentPath}
+                        required
+                    />
+                </div>
+
+                <div>
+                    <Button type="submit">
+                        {action === "add" ? "Add Path" : "Save changes"}
+                    </Button>
+                    <Button type="button" commandfor={id} command="close"
+                        >Cancel</Button
+                    >
+                </div>
+            </form>
+        </section>
+    </inline-element>
+</Modal>
+
+<script type="module">
+    import { actions } from "astro:actions";
+
+    class InlineElement extends HTMLElement {
+        connectedCallback() {
+            const form = this.querySelector("form");
+            const action = form.dataset.action;
+            form.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                window.SetLoading(true);
+                const payload: any = Object.fromEntries(
+                    new FormData(form).entries()
+                );
+                payload.appID = form.dataset.app;
+                payload.domain = (form.dataset.scheme ?? "") + payload.domain;
+
+
+                const call =
+                    action === "add"
+                        ? actions.Paths.Add(payload)
+                        : actions.Paths.Edit({
+                              ...payload,
+                              current: form.dataset.current,
+                          });
+                const error = await window.ActionError(call);
+                window.SetLoading(false);
+                if (error) return window.Alert(error);
+                location.reload();
+            });
+        }
+    }
+    if (!customElements.get("inline-element"))
+        customElements.define("inline-element", InlineElement);
+</script>

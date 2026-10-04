@@ -1,0 +1,41 @@
+---
+const {...rest} = Astro.props
+---
+
+<input {...rest}/>
+
+<style lang="scss">
+    input {
+        width: 100%;
+        min-height: 36px;
+        padding: 8px 11px;
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-sm);
+        background: var(--bg-surface);
+        color: var(--text-primary);
+        font: inherit;
+        font-size: var(--fs-sm);
+        transition:
+            border-color 0.16s linear,
+            box-shadow 0.16s linear;
+
+        &::placeholder {
+            color: var(--text-muted);
+        }
+
+        &:hover:not(:disabled) {
+            border-color: #2b3a4d;
+        }
+
+        &:focus-visible {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-dim);
+        }
+
+        &:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    }
+</style>

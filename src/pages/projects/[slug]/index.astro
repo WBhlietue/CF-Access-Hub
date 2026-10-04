@@ -1,0 +1,126 @@
+---
+import Layout from "@/layout/layout.astro";
+import ProjectExist from "@/lib/Projects/ProjectExist";
+import GetPaths from "@/lib/Paths/GetPaths";
+import GetMembers from "@/lib/Members/GetMembers";
+import GetAllRoles from "@/lib/Roles/GetAllRoles";
+import type { Member, Project, Role } from "@/types";
+
+import "@/styles/card.scss";
+import "@/styles/table.scss";
+
+const found = await ProjectExist(Astro.params.slug ?? "");
+const project: Project | null = found.success ? found.data[0] : null;
+
+const paths = await GetPaths(Astro.locals.appID);
+const pathList: string[] = paths.success ? paths.data : [];
+
+const roles = await GetAllRoles(Astro.locals.projectID);
+const roleList: Role[] = roles.success ? roles.data : [];
+
+const members = await GetMembers(Astro.locals.projectID);
+const memberList: Member[] = members.success ? members.data : [];
+---
+
+<Layout title={project?.name} description="Project overview">
+    <section class="panel">
+        <h2>Project</h2>
+        <dl class="kv">
+            <dt>Name</dt>
+            <dd>{project?.name || "—"}</dd>
+            <dt>ID</dt>
+            <dd><code>{project?.projectID || "—"}</code></dd>
+            <dt>Access app</dt>
+            <dd><code>{project?.appID || "—"}</code></dd>
+            <dt>Description</dt>
+            <dd>{project?.description || "—"}</dd>
+        </dl>
+    </section>
+
+    <section class="panel">
+        <h2>Protected paths</h2>
+        {
+            pathList.length > 0 ? (
+                <ul class="list">
+                    {pathList.map((path) => (
+                        <li>
+                            <code>{path}</code>
+                        </li>
+                    ))}
+                </ul>
+            ) : (
+                <p class="muted">
+                    {paths.success ? "No protected path yet." : paths.data}
+                </p>
+            )
+        }
+    </section>
+
+    <section class="panel">
+        <h2>Roles</h2>
+        {
+            roleList.length > 0 ? (
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Role</th>
+                            <th>Permissions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {roleList.map((r) => (
+                            <tr>
+                                <td>{r.roleName}</td>
+                                <td>
+                                    <span class="tag">
+                                        {r.permissions || "—"}
+                                    </span>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            ) : (
+                <p class="muted">
+                    {roles.success ? "No role yet." : roles.data}
+                </p>
+            )
+        }
+    </section>
+
+    <section class="panel">
+        <h2>Members</h2>
+        {
+            memberList.length > 0 ? (
+                <table>
+                    <thead>
+                        <tr>
+                            <th>User</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Permissions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {memberList.map((m) => (
+                            <tr>
+                                <td>{m.userName}</td>
+                                <td>{m.email}</td>
+                                <td>{m.roleName}</td>
+                                <td>
+                                    <span class="tag">
+                                        {m.permissions || "—"}
+                                    </span>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            ) : (
+                <p class="muted">
+                    {members.success ? "No member yet." : members.data}
+                </p>
+            )
+        }
+    </section>
+</Layout>

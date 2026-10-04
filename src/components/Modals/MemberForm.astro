@@ -1,0 +1,115 @@
+---
+import GenerateID from "@/lib/astro/GenerateID";
+import type { Member, Role, User } from "@/types";
+import Button from "../Button.astro";
+import Input from "../Input.astro";
+import Modal from "../Modal.astro";
+
+import "@/styles/modal.scss";
+
+const action: string = Astro.props.action;
+const id: string = Astro.props.id || GenerateID("modal");
+const text = Astro.props.text;
+const data: Member | undefined = Astro.props.data;
+const user: User[] = Astro.props.user ?? [];
+const roles: Role[] = Astro.props.roles ?? [];
+const projectID: string = Astro.props.projectID;
+const appID = Astro.locals.appID;
+---
+
+<Modal id={id}>
+    <label slot="button"> {text}</label>
+    <inline-element>
+        <section>
+            <form
+                data-action={action}
+                data-project={projectID}
+                data-app={appID}
+                data-email={data?.email}
+            >
+                <div>
+                    <label for="email">Email</label>
+                    {
+                        action === "add" ? (
+                            <select name="email" id="email" required>
+                                {user.map((u) => (
+                                    <option value={u.email}>{u.email}</option>
+                                ))}
+                            </select>
+                        ) : (
+                            <Input
+                                id="email"
+                                name="email"
+                                value={data?.email}
+                                readonly
+                                tabindex={-1}
+                            />
+                        )
+                    }
+                </div>
+
+                <div>
+                    <label for="role">Role</label>
+                    <select name="roleID" id="role" required>
+                        {
+                            roles.map((r) => (
+                                <option
+                                    value={r.roleID}
+                                    selected={r.roleID === data?.roleID}
+                                >
+                                    {r.roleName}
+                                </option>
+                            ))
+                        }
+                    </select>
+                </div>
+
+                <div>
+                    <Button
+                        type="submit"
+                        disabled={action === "add" &&
+                            (user.length === 0 || roles.length === 0)}
+                    >
+                        {action === "add" ? "Add Member" : "Save changes"}
+                    </Button>
+                    <Button type="button" commandfor={id} command="close"
+                        >Cancel</Button
+                    >
+                </div>
+            </form>
+        </section>
+    </inline-element>
+</Modal>
+
+<script type="module">
+    import { actions } from "astro:actions";
+
+    class InlineElement extends HTMLElement {
+        connectedCallback() {
+            const form = this.querySelector("form");
+            const action = form.dataset.action;
+            form.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                window.SetLoading(true);
+                const payload: any = Object.fromEntries(
+                    new FormData(form).entries()
+                );
+                payload.projectID = form.dataset.project;
+
+                const call =
+                    action === "add"
+                        ? actions.Member.Add({
+                              ...payload,
+                              appID: form.dataset.app,
+                          })
+                        : actions.Member.Edit(payload);
+                const error = await window.ActionError(call);
+                window.SetLoading(false);
+                if (error) return window.Alert(error);
+                location.reload();
+            });
+        }
+    }
+    if (!customElements.get("inline-element"))
+        customElements.define("inline-element", InlineElement);
+</script>

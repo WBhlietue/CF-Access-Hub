@@ -1,0 +1,124 @@
+---
+import GenerateID from "@/lib/astro/GenerateID";
+import type { Project } from "@/types";
+import Button from "../Button.astro";
+import Input from "../Input.astro";
+import Modal from "../Modal.astro";
+
+import "@/styles/modal.scss";
+
+const action: string = Astro.props.action;
+const noExistProject: string[] = Astro.props.noExistProject ?? [];
+const id: string = Astro.props.id || GenerateID("modal");
+const text = Astro.props.text;
+const data: Project | undefined = Astro.props.data;
+---
+
+<Modal id={id}>
+    <label slot="button"> {text}</label>
+    <inline-element>
+        <section>
+            {
+                action === "add" && (
+                    <div>
+                        <h2>Connect a project</h2>
+                        <span>{noExistProject.length} Workers available</span>
+                    </div>
+                )
+            }
+
+            <form data-action={action} data-project={data?.projectID}>
+                {
+                    action === "add" && (
+                        <div>
+                            <label for="projectID">Worker</label>
+                            <select
+                                id="projectID"
+                                name="projectID"
+                                disabled={noExistProject.length === 0}
+                            >
+                                {noExistProject.length === 0 ? (
+                                    <option value="">No Worker available</option>
+                                ) : (
+                                    noExistProject.map((worker) => (
+                                        <option value={worker}>{worker}</option>
+                                    ))
+                                )}
+                            </select>
+                        </div>
+                    )
+                }
+
+                <div>
+                    <label for="projectName">Project name</label>
+                    <Input
+                        id="projectName"
+                        name="projectName"
+                        autocomplete="off"
+                        value={data?.name}
+                        required
+                    />
+                </div>
+
+                <div>
+                    <label for="projectDescription">Description</label>
+                    <textarea
+                        id="projectDescription"
+                        name="projectDescription"
+                        rows="3">{data?.description}</textarea
+                    >
+                </div>
+
+                <div>
+                    <Button
+                        type="submit"
+                        disabled={action === "add" &&
+                            noExistProject.length === 0}
+                    >
+                        {action === "add" ? "Connect project" : "Save changes"}
+                    </Button>
+                    <Button type="button" commandfor={id} command="close"
+                        >Cancel</Button
+                    >
+                </div>
+            </form>
+        </section>
+    </inline-element>
+</Modal>
+
+<script type="module">
+    import { actions } from "astro:actions";
+
+    class InlineElement extends HTMLElement {
+        connectedCallback() {
+            const form = this.querySelector("form");
+            const action = form.dataset.action;
+            form.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                window.SetLoading(true);
+                const payload: any = Object.fromEntries(
+                    new FormData(form).entries()
+                );
+
+                if (action === "add") {
+                    const error = await window.ActionError(
+                        actions.Project.Add(payload)
+                    );
+                    window.SetLoading(false);
+                    if (error) return window.Alert(error);
+                    location.reload();
+                } else {
+                    payload.projectID = form.dataset.project;
+                    const error = await window.ActionError(
+                        actions.Project.Edit(payload)
+                    );
+                    window.SetLoading(false);
+                    if (error) return window.Alert(error);
+                    location.reload();
+                }
+            });
+        }
+    }
+    if (!customElements.get("inline-element"))
+        customElements.define("inline-element", InlineElement);
+</script>
