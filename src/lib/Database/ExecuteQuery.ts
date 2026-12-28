@@ -1,28 +1,19 @@
 import { env } from "cloudflare:workers";
+import { drizzle } from "drizzle-orm/d1";
 import type { Result } from "@/types";
 import FormatError from "./FormatError";
+import * as schema from "./Schema";
 
-export default async function <T = any>(
-    query: string,
-    params: string[] = []
-): Promise<Result<T>> {
+export default async function (fn): Promise<Result> {
     if (!env.admins) {
         return { success: false, data: "D1 database not available" };
     }
     try {
-        const isSelect = /^\s*select/i.test(query);
-        let q = env.admins.prepare(query);
-        if (params.length > 0) {
-            q = q.bind(...params);
-        }
-        if (isSelect) {
-            const result = await q.all();
-            return { success: true, data: (result.results || []) as T };
-        }
-        const result = await q.run();
-        return { success: true, data: (result.meta?.changes ?? 0) as T };
-    } catch (err: any) {
-        console.log(err.message);
-        return { success: false, data: FormatError(err.message) };
+        const db = drizzle(env.admins, { schema });
+        return { success: true, data: await fn(db) };
+    } catch (err) {
+        const message = err?.cause?.message ?? err?.message ?? String(err);
+        console.log(message);
+        return { success: false, data: FormatError(message) };
     }
 }

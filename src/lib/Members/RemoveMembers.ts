@@ -1,6 +1,8 @@
 import type { Result } from "@/types";
+import { and, eq } from "drizzle-orm";
 import DeleteUser from "../Cloudflare/access/user/DeleteUser";
 import ExecuteQuery from "../Database/ExecuteQuery";
+import { ProjectsMember } from "../Database/Schema";
 
 export default async function (
     projectID: string,
@@ -11,12 +13,19 @@ export default async function (
     const access = await DeleteUser(appID, email);
     if (!access.success) return access;
 
-    const result = await ExecuteQuery(
-        "delete from ProjectsMember where userEmail=? and projectID=?;",
-        [email, projectID]
+    const result = await ExecuteQuery((db) =>
+        db
+            .delete(ProjectsMember)
+            .where(
+                and(
+                    eq(ProjectsMember.userEmail, email),
+                    eq(ProjectsMember.projectID, projectID)
+                )
+            )
+            .returning({ userEmail: ProjectsMember.userEmail })
     );
     if (!result.success) return result;
-    if (result.data == 0) {
+    if (result.data.length == 0) {
         return { success: false, data: "Member not found" };
     }
     return { success: true, data: null };

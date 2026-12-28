@@ -1,5 +1,7 @@
 import type { Result } from "@/types";
+import { and, eq } from "drizzle-orm";
 import ExecuteQuery from "./Database/ExecuteQuery";
+import { Project, ProjectRoles, ProjectsMember, Users } from "./Database/Schema";
 import GetUsers from "./Users/GetUsers";
 import { createRemoteJWKSet, decodeJwt, jwtVerify } from "jose";
 import { env } from "cloudflare:workers";
@@ -10,7 +12,7 @@ const JWKS = createRemoteJWKSet(
 export default async function (
     jwt: string,
     projectID: string
-): Promise<Result<any>> {
+): Promise<Result> {
     if (process.env.NODE_ENV === "development") {
         return {
             success: true,
@@ -22,11 +24,13 @@ export default async function (
             },
         };
     }
-    const audResult = await ExecuteQuery<string[]>(
-        "select aud from Project where projectID=?;",
-        [projectID]
+    const audResult = await ExecuteQuery((db) =>
+        db
+            .select({ aud: Project.aud })
+            .from(Project)
+            .where(eq(Project.projectID, projectID))
     );
-    if (!audResult.success) {
+    if (!audResult.success || audResult.data.length === 0) {
         return { success: false, data: "project not found" };
     }
     try {
@@ -62,13 +66,26 @@ export default async function (
             };
         }
 
-        const res = await ExecuteQuery<any[]>(
-            `select ProjectRoles.roleName, ProjectRoles.permissions as permission, Users.name as username, Users.email as email
-         from ProjectsMember
-         inner join Users on ProjectsMember.userEmail=Users.email
-         inner join ProjectRoles on ProjectsMember.roleID=ProjectRoles.roleID
-         where ProjectsMember.userEmail=? and ProjectsMember.projectID=?;`,
-            [email, projectID]
+        const res = await ExecuteQuery((db) =>
+            db
+                .select({
+                    roleName: ProjectRoles.roleName,
+                    permission: ProjectRoles.permissions,
+                    username: Users.name,
+                    email: Users.email,
+                })
+                .from(ProjectsMember)
+                .innerJoin(Users, eq(ProjectsMember.userEmail, Users.email))
+                .innerJoin(
+                    ProjectRoles,
+                    eq(ProjectsMember.roleID, ProjectRoles.roleID)
+                )
+                .where(
+                    and(
+                        eq(ProjectsMember.userEmail, email),
+                        eq(ProjectsMember.projectID, projectID)
+                    )
+                )
         );
 
         if (!res.success) {
@@ -80,10 +97,9 @@ export default async function (
         }
 
         return { success: true, data: res.data[0] };
-    } catch (e: any) {
+    } catch (e) {
         console.log("jwt error", e.message);
 
         return { success: false, data: e.message };
     }
 }
-

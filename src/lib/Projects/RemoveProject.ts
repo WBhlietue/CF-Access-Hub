@@ -1,7 +1,9 @@
 import type { Result } from "@/types";
+import { count, eq } from "drizzle-orm";
 import { env } from "cloudflare:workers";
 import DeleteApp from "../Cloudflare/access/DeleteApp";
 import ExecuteQuery from "../Database/ExecuteQuery";
+import { Project, ProjectRoles, ProjectsMember } from "../Database/Schema";
 
 export default async function (
     id: string,
@@ -14,28 +16,36 @@ export default async function (
         };
     }
 
-    const used = await ExecuteQuery<{ roles: number; members: number }[]>(
-        `select (select count(*) from ProjectRoles where projectID=?) as roles,
-                (select count(*) from ProjectsMember where projectID=?) as members;`,
-        [id, id]
-    );
+    const used = await ExecuteQuery(async (db) => {
+        const [roles] = await db
+            .select({ total: count() })
+            .from(ProjectRoles)
+            .where(eq(ProjectRoles.projectID, id));
+        const [members] = await db
+            .select({ total: count() })
+            .from(ProjectsMember)
+            .where(eq(ProjectsMember.projectID, id));
+        return { roles: roles.total, members: members.total };
+    });
     if (!used.success) return used;
-    if (used.data[0].roles > 0 || used.data[0].members > 0) {
+    if (used.data.roles > 0 || used.data.members > 0) {
         return {
             success: false,
-            data: `Project still has ${used.data[0].roles} role(s) and ${used.data[0].members} member(s). Remove them first.`,
+            data: `Project still has ${used.data.roles} role(s) and ${used.data.members} member(s). Remove them first.`,
         };
     }
 
     const deleted = await DeleteApp(appID);
     if (!deleted.success) return deleted;
 
-    const result = await ExecuteQuery(
-        "delete from Project where projectID = ?;",
-        [id]
+    const result = await ExecuteQuery((db) =>
+        db
+            .delete(Project)
+            .where(eq(Project.projectID, id))
+            .returning({ projectID: Project.projectID })
     );
     if (!result.success) return result;
-    if (result.data == 0) {
+    if (result.data.length == 0) {
         return { success: false, data: "Project not found" };
     }
     return { success: true, data: null };

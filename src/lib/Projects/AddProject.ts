@@ -1,5 +1,6 @@
 import type { Result } from "@/types";
 import ExecuteQuery from "@/lib/Database/ExecuteQuery";
+import { Project } from "@/lib/Database/Schema";
 import CreateApp from "../Cloudflare/access/CreateApp";
 import DeleteApp from "../Cloudflare/access/DeleteApp";
 
@@ -11,9 +12,14 @@ export default async function (
     const app = await CreateApp(id);
     if (!app.success) return app;
 
-    const result = await ExecuteQuery(
-        "insert into Project (projectID,name,description, appID, aud) values (?,?,?,?,?);",
-        [id, name, description, app.data.id, app.data.aud]
+    const result = await ExecuteQuery((db) =>
+        db.insert(Project).values({
+            projectID: id,
+            name,
+            description,
+            appID: app.data.id,
+            aud: app.data.aud,
+        })
     );
     if (result.success) return { success: true, data: null };
 
@@ -24,4 +30,3 @@ export default async function (
     }
     return result;
 }
-

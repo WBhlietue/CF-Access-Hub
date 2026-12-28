@@ -1,6 +1,8 @@
 import type { Result } from "@/types";
+import { count, eq } from "drizzle-orm";
 import { env } from "cloudflare:workers";
 import ExecuteQuery from "../Database/ExecuteQuery";
+import { Users, ProjectsMember } from "../Database/Schema";
 import GetUsers from "./GetUsers";
 
 export default async function (email: string): Promise<Result<null>> {
@@ -18,23 +20,29 @@ export default async function (email: string): Promise<Result<null>> {
         return { success: false, data: "Super admin cannot be removed" };
     }
 
-    const used = await ExecuteQuery<{ total: number }[]>(
-        "select count(*) as total from ProjectsMember where userEmail = ?;",
-        [email]
-    );
+    const used = await ExecuteQuery(async (db) => {
+        const [row] = await db
+            .select({ total: count() })
+            .from(ProjectsMember)
+            .where(eq(ProjectsMember.userEmail, email));
+        return row.total;
+    });
     if (!used.success) return used;
-    if (used.data[0].total > 0) {
+    if (used.data > 0) {
         return {
             success: false,
-            data: `User is a member of ${used.data[0].total} project(s). Remove them first.`,
+            data: `User is a member of ${used.data} project(s). Remove them first.`,
         };
     }
 
-    const result = await ExecuteQuery("delete from Users where email = ?;", [
-        email,
-    ]);
+    const result = await ExecuteQuery((db) =>
+        db
+            .delete(Users)
+            .where(eq(Users.email, email))
+            .returning({ email: Users.email })
+    );
     if (!result.success) return result;
-    if (result.data == 0) {
+    if (result.data.length == 0) {
         return { success: false, data: "User not found" };
     }
     return { success: true, data: null };
