@@ -4,6 +4,8 @@ import Layout from "@/layout/layout.astro";
 import GetAllProjects from "@/lib/Projects/GetAllProjects";
 import DataLoader from "@/lib/astro/DataLoader";
 import CanWritePermission from "@/lib/Auth/CanWritePermission";
+import EmptyState from "@/components/EmptyState.astro";
+import Notice from "@/components/Notice.astro";
 import ProjectForm from "@/components/Modals/ProjectForm.astro";
 import Button from "@/components/Button.astro";
 import { env } from "cloudflare:workers";
@@ -19,100 +21,107 @@ const projects: Project[] = result.success ? result.data : [];
 
 const workers = canWrite ? await GetWorkerList() : null;
 const workerList: Worker[] = workers?.success ? workers.data : [];
+const workerLoadError = workers && !workers.success ? workers.data : "";
 
 const noExistProject: string[] = workerList
     .filter((w) => !projects.some((p) => p.projectID === w.id))
     .map((w) => w.id);
 ---
 
-<Layout title="Projects" description="Add and remove projects">
+<Layout title="Projects" description="Connect Workers and manage their Access applications.">
+    <div class="page-toolbar">
+        <p class="page-count">
+            {projects.length} {projects.length === 1 ? "project" : "projects"}
+        </p>
+        {
+            canWrite && (
+                <ProjectForm
+                    action="add"
+                    noExistProject={noExistProject}
+                    text="Add project"
+                    triggerLabel="Connect a new project"
+                />
+            )
+        }
+    </div>
+
     {
-        canWrite && (
-            <ProjectForm
-                action="add"
-                noExistProject={noExistProject}
-                text="Add Project"
-            />
+        canWrite && workerLoadError && (
+            <Notice tone="danger" title="Couldn't load Workers.">
+                {workerLoadError} <a href="/projects">Reload</a>
+            </Notice>
         )
     }
 
-    <section>
-        {
-            projects.length === 0 ? (
-                <p class="muted">No projects yet. Please add a project.</p>
-            ) : (
-                <table>
-                    <thead>
+    {
+        !result.success ? (
+            <Notice tone="danger" title="Couldn't load projects.">
+                {result.data} <a href="/projects">Reload</a>
+            </Notice>
+        ) : projects.length === 0 ? (
+            <EmptyState
+                title="No projects yet"
+                text={
+                    canWrite
+                        ? workerLoadError
+                            ? "The Worker list is unavailable. Reload the page to try again."
+                            : noExistProject.length === 0
+                              ? "Every Worker in this account is already connected."
+                              : "Connect a Worker to create its Access application and default policy."
+                        : "No projects are available to view yet."
+                }
+            />
+        ) : (
+            <table>
+                <caption class="sr-only">Connected projects</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Worker</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Description</th>
+                        {canWrite && (
+                            <th scope="col">
+                                <span class="sr-only">Actions</span>
+                            </th>
+                        )}
+                    </tr>
+                </thead>
+                <tbody>
+                    {projects.map((p) => (
                         <tr>
-                            <th>Worker</th>
-                            <th>Name</th>
-                            <th>Description</th>
-                            {canWrite && <th />}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {projects.map((p) => (
-                            <tr>
-                                <td>{p.projectID}</td>
+                            <td>{p.projectID}</td>
+                            <td>
+                                <a href={`/projects/${p.name}`}>{p.name}</a>
+                            </td>
+                            <td>{p.description || "—"}</td>
+                            {canWrite && (
                                 <td>
-                                    <a href={`/projects/${p.name}`}>{p.name}</a>
+                                    {p.projectID === panelProjectID ? null : (
+                                        <Button
+                                            class="row-delete"
+                                            type="button"
+                                            data-delete="project"
+                                            data-id={p.projectID}
+                                            data-app={p.appID}
+                                            data-confirm={`Delete project ${p.name}? Its Access app will be removed too.`}
+                                            aria-label={`Delete project ${p.name}`}
+                                        >
+                                            Delete
+                                        </Button>
+                                    )}
+                                    <ProjectForm
+                                        action="edit"
+                                        noExistProject={noExistProject}
+                                        text="Edit"
+                                        triggerLabel={`Edit project ${p.name}`}
+                                        data={p}
+                                    />
                                 </td>
-                                <td>{p.description || "—"}</td>
-                                {canWrite && (
-                                    <td>
-                                        {p.projectID === panelProjectID ? null : (
-                                            <Button
-                                                class="row-delete"
-                                                data-id={p.projectID}
-                                                data-app={p.appID}
-                                            >
-                                                Delete
-                                            </Button>
-                                        )}
-                                        <ProjectForm
-                                            action="edit"
-                                            noExistProject={noExistProject}
-                                            text="Edit"
-                                            data={p}
-                                        />
-                                    </td>
-                                )}
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            )
-        }
-    </section>
-
-    {result.success ? null : <p class="muted">{result.data}</p>}
+                            )}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        )
+    }
 </Layout>
-
-{
-    canWrite && (
-        <script type="module">
-            import { actions } from "astro:actions";
-
-            document.querySelectorAll(".row-delete").forEach((i) => {
-                i.addEventListener("click", async () => {
-                    if (
-                        !(await window.Confirm(
-                            `Delete project ${i.dataset.id}? Its Access app will be removed too.`
-                        ))
-                    )
-                        return;
-                    window.SetLoading(true);
-                    const error = await window.ActionError(
-                        actions.Project.Delete({
-                            projectID: i.dataset.id,
-                            appID: i.dataset.app,
-                        })
-                    );
-                    window.SetLoading(false);
-                    if (error) return window.Alert(error);
-                    location.reload();
-                });
-            });
-        </script>
-    )
-}

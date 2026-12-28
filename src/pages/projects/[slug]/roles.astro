@@ -1,5 +1,7 @@
 ---
 import Layout from "@/layout/layout.astro";
+import EmptyState from "@/components/EmptyState.astro";
+import Notice from "@/components/Notice.astro";
 import GetAllRoles from "@/lib/Roles/GetAllRoles";
 import CanWritePermission from "@/lib/Auth/CanWritePermission";
 import RolesForm from "@/components/Modals/RolesForm.astro";
@@ -16,71 +18,85 @@ const roles = await GetAllRoles(projectID);
 const roleList: Role[] = roles.success ? roles.data : [];
 ---
 
-<Layout title="Roles" description={"Role management of " + name + " project"}>
-    {
-        canWrite && (
-            <RolesForm action="add" text="Add Role" projectID={projectID} />
-        )
-    }
+<Layout
+    eyebrow={`Project · ${name}`}
+    title="Roles"
+    description="Define what members can do inside this project."
+>
+    <div class="page-toolbar">
+        <p class="page-count">
+            {roleList.length} {roleList.length === 1 ? "role" : "roles"}
+        </p>
+        {
+            canWrite && (
+                <RolesForm
+                    action="add"
+                    text="Add role"
+                    triggerLabel="Add a role"
+                    projectID={projectID}
+                />
+            )
+        }
+    </div>
 
-    <table>
-        <thead>
-            <tr>
-                <th>Role Name</th>
-                <th>Permission</th>
-                {canWrite && <th />}
-            </tr>
-        </thead>
-        <tbody>
-            {
-                roleList.map((r) => (
+    {
+        !roles.success ? (
+            <Notice tone="danger" title="Couldn't load roles.">
+                {roles.data} <a href={`/projects/${name}/roles`}>Reload</a>
+            </Notice>
+        ) : roleList.length === 0 ? (
+            <EmptyState
+                title="No roles yet"
+                text={
+                    canWrite
+                        ? "Add a role with a name and permission payload before assigning members."
+                        : "No roles have been defined for this project yet."
+                }
+            />
+        ) : (
+            <table>
+                <caption class="sr-only">Roles in this project</caption>
+                <thead>
                     <tr>
-                        <td>{r.roleName}</td>
-                        <td>{r.permissions}</td>
+                        <th scope="col">Role</th>
+                        <th scope="col">Permissions</th>
                         {canWrite && (
-                            <td>
-                                <Button class="row-delete" data-id={r.roleID}>
-                                    Delete
-                                </Button>
-                                <RolesForm
-                                    action="edit"
-                                    text="Edit"
-                                    data={r}
-                                    projectID={projectID}
-                                />
-                            </td>
+                            <th scope="col">
+                                <span class="sr-only">Actions</span>
+                            </th>
                         )}
                     </tr>
-                ))
-            }
-        </tbody>
-    </table>
-
-    {roles.success ? null : <p class="muted">{roles.data}</p>}
+                </thead>
+                <tbody>
+                    {roleList.map((r) => (
+                        <tr>
+                            <td>{r.roleName}</td>
+                            <td>{r.permissions || "—"}</td>
+                            {canWrite && (
+                                <td>
+                                    <Button
+                                        class="row-delete"
+                                        type="button"
+                                        data-delete="role"
+                                        data-id={r.roleID}
+                                        data-confirm="Delete this role? Members using it must be removed first."
+                                        aria-label={`Delete role ${r.roleName}`}
+                                    >
+                                        Delete
+                                    </Button>
+                                    <RolesForm
+                                        action="edit"
+                                        text="Edit"
+                                        triggerLabel={`Edit role ${r.roleName}`}
+                                        data={r}
+                                        projectID={projectID}
+                                    />
+                                </td>
+                            )}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        )
+    }
 </Layout>
-
-{
-    canWrite && (
-        <script type="module">
-            import { actions } from "astro:actions";
-
-            document.querySelectorAll(".row-delete").forEach((i) => {
-                i.addEventListener("click", async () => {
-                    if (
-                        !(await window.Confirm(
-                            "Delete this role? Members using it must be removed first."
-                        ))
-                    )
-                        return;
-                    window.SetLoading(true);
-                    const error = await window.ActionError(
-                        actions.Roles.Delete({ roleID: i.dataset.id })
-                    );
-                    window.SetLoading(false);
-                    if (error) return window.Alert(error);
-                    location.reload();
-                });
-            });
-        </script>
-    )
-}

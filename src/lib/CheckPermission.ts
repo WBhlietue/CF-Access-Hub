@@ -31,6 +31,12 @@ export default async function (
     }
     try {
         const tmp = decodeJwt(jwt);
+        console.log("JWT aud:", JSON.stringify(tmp.aud));
+        console.log("DB raw data:", JSON.stringify(audResult.data));
+        console.log(
+            "DB audience passed:",
+            JSON.stringify(audResult.data[0]?.aud)
+        );
 
         const userData = await jwtVerify(jwt, JWKS, {
             issuer: `https://${env.TEAM_DOMAIN}`,

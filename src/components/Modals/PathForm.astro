@@ -7,13 +7,13 @@ import Modal from "../Modal.astro";
 import "@/styles/modal.scss";
 
 const action: string = Astro.props.action ?? "add";
-
-
 const id: string = Astro.props.id || GenerateID("modal");
 const text = Astro.props.text;
+const triggerLabel = Astro.props.triggerLabel ?? text;
 const data = Astro.props.data;
 const domains: string[] = data?.domains ?? [];
 const appID = Astro.locals.appID;
+const fieldId = (name: string) => `${id}-${name}`;
 
 const uri: string = data?.uri ?? "";
 const scheme = uri.startsWith("https://")
@@ -28,56 +28,71 @@ const currentDomain =
 const currentPath = uri.startsWith(scheme + currentDomain)
     ? uri.slice((scheme + currentDomain).length)
     : "";
+const title = action === "add" ? "Add protected path" : "Edit protected path";
+const description =
+    action === "add"
+        ? "Choose a domain and the route Cloudflare Access should protect."
+        : "Change the domain or route. Existing Access rules are updated in place.";
 ---
 
-<Modal id={id}>
-    <label slot="button"> {text}</label>
+<Modal
+    id={id}
+    text={text}
+    triggerLabel={triggerLabel}
+    title={title}
+    description={description}
+>
     <inline-element>
-        <section>
-            <form
-                data-action={action}
-                data-app={appID}
-                data-current={uri}
-                data-scheme={scheme}
-            >
-                <div>
-                    <label for="domain">Domain</label>
-                    <select name="domain" id="domain" required>
-                        {
-                            domains.map((domain: string) => (
-                                <option
-                                    value={domain}
-                                    selected={domain === currentDomain}
-                                >
-                                    {domain}
-                                </option>
-                            ))
-                        }
-                    </select>
-                </div>
+        <form
+            data-action={action}
+            data-app={appID}
+            data-current={uri}
+            data-scheme={scheme}
+        >
+            <div>
+                <label for={fieldId("domain")}>Domain</label>
+                <select
+                    id={fieldId("domain")}
+                    name="domain"
+                    required
+                    disabled={domains.length === 0}
+                >
+                    {domains.length === 0 ? (
+                        <option value="">No domain available</option>
+                    ) : (
+                        domains.map((domain: string) => (
+                            <option
+                                value={domain}
+                                selected={domain === currentDomain}
+                            >
+                                {domain}
+                            </option>
+                        ))
+                    )}
+                </select>
+            </div>
 
-                <div>
-                    <label for="path">Path</label>
-                    <Input
-                        id="path"
-                        name="path"
-                        autocomplete="off"
-                        placeholder="/admin"
-                        value={currentPath}
-                        required
-                    />
-                </div>
+            <div>
+                <label for={fieldId("path")}>Path</label>
+                <Input
+                    id={fieldId("path")}
+                    name="path"
+                    autocomplete="off"
+                    placeholder="/admin"
+                    value={currentPath}
+                    required
+                />
+            </div>
 
-                <div>
-                    <Button type="submit">
-                        {action === "add" ? "Add Path" : "Save changes"}
-                    </Button>
-                    <Button type="button" commandfor={id} command="close"
-                        >Cancel</Button
-                    >
-                </div>
-            </form>
-        </section>
+            <div>
+                <Button type="submit" disabled={domains.length === 0}>
+                    {action === "add" ? "Add path" : "Save changes"}
+                </Button>
+                <Button type="button" commandfor={id} command="close"
+                    >Cancel</Button
+                >
+            </div>
+        </form>
     </inline-element>
 </Modal>
 
@@ -87,31 +102,37 @@ const currentPath = uri.startsWith(scheme + currentDomain)
     class InlineElement extends HTMLElement {
         connectedCallback() {
             const form = this.querySelector("form");
-            const action = form.dataset.action;
-            form.addEventListener("submit", async (e) => {
-                e.preventDefault();
-                window.SetLoading(true);
+            if (!form) return;
+
+            form.addEventListener("submit", (event) => {
+                event.preventDefault();
                 const payload: any = Object.fromEntries(
                     new FormData(form).entries()
                 );
-                payload.appID = form.dataset.app;
-                payload.domain = (form.dataset.scheme ?? "") + payload.domain;
+                const action = form.dataset.action;
+                const appID = form.dataset.app ?? "";
+                const domain = (form.dataset.scheme ?? "") + payload.domain;
 
+                (window as any).SubmitForm(form, () => {
+                    if (action === "add") {
+                        return actions.Paths.Add({
+                            appID,
+                            domain,
+                            path: payload.path,
+                        });
+                    }
 
-                const call =
-                    action === "add"
-                        ? actions.Paths.Add(payload)
-                        : actions.Paths.Edit({
-                              ...payload,
-                              current: form.dataset.current,
-                          });
-                const error = await window.ActionError(call);
-                window.SetLoading(false);
-                if (error) return window.Alert(error);
-                location.reload();
+                    return actions.Paths.Edit({
+                        appID,
+                        current: form.dataset.current ?? "",
+                        domain,
+                        path: payload.path,
+                    });
+                });
             });
         }
     }
+
     if (!customElements.get("inline-element"))
         customElements.define("inline-element", InlineElement);
 </script>

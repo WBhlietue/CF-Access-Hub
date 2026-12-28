@@ -1,12 +1,15 @@
 ---
 import Layout from "@/layout/layout.astro";
 import CanWritePermission from "@/lib/Auth/CanWritePermission";
+import EmptyState from "@/components/EmptyState.astro";
+import Notice from "@/components/Notice.astro";
 import UserForm from "@/components/Modals/UserForm.astro";
 import Button from "@/components/Button.astro";
 import GetAllUsers from "@/lib/Users/GetAllUsers";
 import { env } from "cloudflare:workers";
 import type { User } from "@/types";
 
+import "@/styles/card.scss";
 import "@/styles/table.scss";
 
 const superAdminEmail = env.SUPER_ADMIN_EMAIL?.toLowerCase();
@@ -15,69 +18,88 @@ const users = await GetAllUsers();
 const userList: User[] = users.success ? users.data : [];
 ---
 
-<Layout title="Users" description="All of registered users">
-    {canWrite && <UserForm action="add" text="Add User" />}
+<Layout title="Users" description="Everyone who can be assigned a role in a project.">
+    <div class="page-toolbar">
+        <p class="page-count">
+            {userList.length} {userList.length === 1 ? "user" : "users"}
+        </p>
+        {
+            canWrite && (
+                <UserForm
+                    action="add"
+                    text="Add user"
+                    triggerLabel="Add a user"
+                />
+            )
+        }
+    </div>
 
-    <table>
-        <thead>
-            <tr>
-                <th>Name</th>
-                <th>Email</th>
-                {canWrite && <th />}
-            </tr>
-        </thead>
-        <tbody>
-            {
-                userList.map((u) => (
+    {
+        !users.success ? (
+            <Notice tone="danger" title="Couldn't load users.">
+                {users.data} <a href="/users">Reload</a>
+            </Notice>
+        ) : userList.length === 0 ? (
+            <EmptyState
+                title="No users yet"
+                text={
+                    canWrite
+                        ? "Add the people who need access, then assign them roles inside a project."
+                        : "No users are registered in the panel yet."
+                }
+            />
+        ) : (
+            <table>
+                <caption class="sr-only">Registered users</caption>
+                <thead>
                     <tr>
-                        <td>
-                            {u.name}
-                            {u.isSuperAdmin ? (
-                                <span class="muted">(super admin)</span>
-                            ) : null}
-                        </td>
-                        <td>{u.email}</td>
+                        <th scope="col">Name</th>
+                        <th scope="col">Email</th>
                         {canWrite && (
-                            <td>
-                                {u.isSuperAdmin ||
-                                u.email.toLowerCase() === superAdminEmail ? null : (
-                                    <Button
-                                        class="row-delete"
-                                        data-email={u.email}
-                                    >
-                                        Delete
-                                    </Button>
-                                )}
-                                <UserForm action="edit" text="Edit" data={u} />
-                            </td>
+                            <th scope="col">
+                                <span class="sr-only">Actions</span>
+                            </th>
                         )}
                     </tr>
-                ))
-            }
-        </tbody>
-    </table>
-
-    {users.success ? null : <p class="muted">{users.data}</p>}
+                </thead>
+                <tbody>
+                    {userList.map((u) => (
+                        <tr>
+                            <td>
+                                {u.name}
+                                {u.isSuperAdmin ? (
+                                    <span class="tag tag--inline">Super admin</span>
+                                ) : null}
+                            </td>
+                            <td>{u.email}</td>
+                            {canWrite && (
+                                <td>
+                                    {u.isSuperAdmin ||
+                                    u.email.toLowerCase() ===
+                                        superAdminEmail ? null : (
+                                        <Button
+                                            class="row-delete"
+                                            type="button"
+                                            data-delete="user"
+                                            data-email={u.email}
+                                            data-confirm={`Delete user ${u.email}?`}
+                                            aria-label={`Delete user ${u.name}`}
+                                        >
+                                            Delete
+                                        </Button>
+                                    )}
+                                    <UserForm
+                                        action="edit"
+                                        text="Edit"
+                                        triggerLabel={`Edit user ${u.name}`}
+                                        data={u}
+                                    />
+                                </td>
+                            )}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        )
+    }
 </Layout>
-
-{
-    canWrite && (
-        <script type="module">
-            import { actions } from "astro:actions";
-
-            document.querySelectorAll(".row-delete").forEach((i) => {
-                i.addEventListener("click", async () => {
-                    const email = i.dataset.email;
-                    if (!(await window.Confirm(`Delete user ${email}?`))) return;
-                    window.SetLoading(true);
-                    const error = await window.ActionError(
-                        actions.User.Delete({ email })
-                    );
-                    window.SetLoading(false);
-                    if (error) return window.Alert(error);
-                    location.reload();
-                });
-            });
-        </script>
-    )
-}

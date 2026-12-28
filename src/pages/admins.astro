@@ -1,7 +1,69 @@
 ---
 import Layout from "@/layout/layout.astro";
+import EmptyState from "@/components/EmptyState.astro";
+import Notice from "@/components/Notice.astro";
+import GetAllUsers from "@/lib/Users/GetAllUsers";
+import type { User } from "@/types";
+
+import "@/styles/card.scss";
+import "@/styles/table.scss";
+
+const users = await GetAllUsers();
+const adminList: User[] = users.success
+    ? users.data.filter((u) => u.isSuperAdmin)
+    : [];
 ---
 
-<Layout>
-    <h1>System Admins</h1>
+<Layout title="Admins" description="The deployer identity that can manage every project.">
+    <div class="page-toolbar">
+        <p class="page-count">
+            {adminList.length} super admin{adminList.length === 1 ? "" : "s"}
+        </p>
+        <a class="link-arrow" href="/users">Manage users</a>
+    </div>
+
+    <section class="panel">
+        <h2>How super admin works</h2>
+        <p class="muted">
+            The super admin is set once by <code>SUPER_ADMIN_EMAIL</code> during
+            <code>npm run init</code>. It cannot be transferred, deleted, or
+            created from the panel, and it always receives
+            <code>permission: "*"</code>.
+        </p>
+    </section>
+
+    {
+        !users.success ? (
+            <Notice tone="danger" title="Couldn't load administrators.">
+                {users.data} <a href="/admins">Reload</a>
+            </Notice>
+        ) : adminList.length === 0 ? (
+            <EmptyState
+                title="No super admin found"
+                text="Run the initialization step with SUPER_ADMIN_EMAIL set, or inspect the Users table in D1."
+            />
+        ) : (
+            <table>
+                <caption class="sr-only">Super administrators</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col">Email</th>
+                        <th scope="col">Access</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {adminList.map((u) => (
+                        <tr>
+                            <td>{u.name}</td>
+                            <td>{u.email}</td>
+                            <td>
+                                <span class="tag">Full access</span>
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        )
+    }
 </Layout>

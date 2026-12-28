@@ -1,48 +1,55 @@
-button[command="show-modal"] {
+.modal-trigger {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    min-height: 34px;
+    min-height: 36px;
     padding: 0 14px;
     border: 1px solid var(--btn-border);
     border-radius: var(--radius-sm);
     background: var(--btn-bg);
-    box-shadow:
-        0 6px 16px -10px var(--accent-glow),
-        inset 0 1px 0 rgba(255, 255, 255, 0.18);
-    color: #fff;
+    color: var(--accent-contrast);
     font: inherit;
     font-size: var(--fs-sm);
-    font-weight: 500;
+    font-weight: 600;
     white-space: nowrap;
     cursor: pointer;
     transition:
-        filter 0.16s linear,
+        background-color 0.16s linear,
+        border-color 0.16s linear,
+        color 0.16s linear,
         transform 0.16s var(--ease);
 
-    label {
-        pointer-events: none;
+    &:hover:not(:disabled) {
+        background: var(--btn-bg-hover);
+        border-color: var(--btn-bg-hover);
+        transform: translateY(-1px);
     }
 
-    &:hover {
-        filter: brightness(1.08);
-    }
-
-    &:active {
-        transform: translateY(1px);
+    &:active:not(:disabled) {
+        transform: translateY(0);
     }
 
     &:focus-visible {
         outline: none;
         box-shadow: 0 0 0 3px var(--accent-glow);
     }
+
+    &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
 }
 
 @keyframes pop {
     from {
         opacity: 0;
-        transform: translateY(8px) scale(0.98);
+        transform: translateY(8px) scale(0.985);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
     }
 }
 
@@ -91,9 +98,10 @@ dialog {
         letter-spacing: -0.01em;
     }
 
+    h2 + p,
     h2 + span {
         display: block;
-        margin-top: 4px;
+        margin: 4px 0 0;
         color: var(--text-muted);
         font-size: 12.5px;
     }
@@ -101,10 +109,6 @@ dialog {
     form {
         display: grid;
         gap: 14px;
-    }
-
-    section > div + form {
-        margin-top: 18px;
     }
 
     form > div {
@@ -115,6 +119,7 @@ dialog {
     form > div:last-child {
         display: flex;
         justify-content: flex-end;
+        flex-wrap: wrap;
         gap: 8px;
         margin-top: 4px;
         padding-top: 16px;
@@ -178,6 +183,69 @@ dialog {
     }
 }
 
+.modal-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+
+    > div {
+        min-width: 0;
+    }
+
+    p {
+        margin: 4px 0 0;
+        color: var(--text-muted);
+        font-size: 12.5px;
+    }
+}
+
+.modal-close {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition:
+        background-color 0.16s linear,
+        border-color 0.16s linear,
+        color 0.16s linear;
+
+    svg {
+        width: 16px;
+        height: 16px;
+    }
+
+    &:hover {
+        border-color: var(--border-strong);
+        background: var(--bg-hover);
+        color: var(--text-primary);
+    }
+
+    &:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+}
+
+.form-error {
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid color-mix(in oklch, var(--danger) 40%, var(--border-subtle));
+    border-radius: var(--radius-sm);
+    background: var(--danger-dim);
+    color: var(--text-primary);
+    font-size: 12.5px;
+    overflow-wrap: anywhere;
+}
+
 dialog#confirm,
 dialog#alert {
     width: min(420px, calc(100vw - 32px));
@@ -185,6 +253,12 @@ dialog#alert {
     form {
         display: block;
         padding: 22px 24px 20px;
+    }
+
+    h2 {
+        margin: 0 0 8px;
+        font-size: 16px;
+        font-weight: 600;
     }
 
     p {
@@ -197,6 +271,7 @@ dialog#alert {
     form > div {
         display: flex;
         justify-content: flex-end;
+        flex-wrap: wrap;
         gap: 8px;
         margin: 0;
         padding: 0;
@@ -207,23 +282,25 @@ dialog#alert {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        min-height: 34px;
+        min-height: 36px;
         padding: 0 14px;
         border: 1px solid var(--border-strong);
         border-radius: var(--radius-sm);
-        background: var(--bg-hover);
+        background: transparent;
         color: var(--text-secondary);
         font: inherit;
         font-size: var(--fs-sm);
-        font-weight: 500;
+        font-weight: 600;
         cursor: pointer;
         transition:
             background-color 0.16s linear,
-            filter 0.16s linear,
+            border-color 0.16s linear,
+            color 0.16s linear,
             transform 0.16s var(--ease);
 
         &:hover {
-            background: var(--bg-hover-strong);
+            border-color: var(--border-hover);
+            background: var(--bg-hover);
             color: var(--text-primary);
         }
 
@@ -240,16 +317,49 @@ dialog#alert {
     button[value="ok"] {
         border-color: var(--btn-border);
         background: var(--btn-bg);
-        color: #fff;
+        color: var(--accent-contrast);
 
         &:hover {
-            filter: brightness(1.08);
-            color: #fff;
+            border-color: var(--btn-bg-hover);
+            background: var(--btn-bg-hover);
+            color: var(--accent-contrast);
         }
     }
 }
 
 dialog#confirm button[value="ok"] {
-    border-color: var(--danger-btn-border);
-    background: var(--danger-btn);
+    border-color: var(--danger);
+    background: var(--danger);
+    color: var(--danger-contrast);
+
+    &:hover {
+        border-color: color-mix(in oklch, var(--danger) 86%, black);
+        background: color-mix(in oklch, var(--danger) 86%, black);
+        color: var(--danger-contrast);
+    }
+}
+
+@media (max-width: 520px) {
+    dialog section {
+        padding: 20px 18px 18px;
+    }
+
+    .modal-trigger {
+        min-height: 44px;
+    }
+
+    .modal-close {
+        width: 44px;
+        height: 44px;
+    }
+
+    dialog select,
+    dialog textarea {
+        min-height: 44px;
+    }
+
+    dialog#confirm button,
+    dialog#alert button {
+        min-height: 44px;
+    }
 }

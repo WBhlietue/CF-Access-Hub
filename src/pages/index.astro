@@ -1,5 +1,7 @@
 ---
 import Layout from "@/layout/layout.astro";
+import EmptyState from "@/components/EmptyState.astro";
+import Notice from "@/components/Notice.astro";
 import GetStats from "@/lib/Stats/GetStats";
 import GetProjectStats from "@/lib/Stats/GetProjectStats";
 import type { ProjectStat, Stats } from "@/types";
@@ -16,55 +18,90 @@ const overview = await GetProjectStats();
 const projects: ProjectStat[] = overview.success ? overview.data : [];
 ---
 
-<Layout title="Overview" description="Basic numbers of this panel">
-    <section class="stats">
-        <article class="stat">
-            <span class="stat__num">{counts.projects}</span>
-            <span class="stat__label">Projects</span>
-        </article>
-        <article class="stat">
-            <span class="stat__num">{counts.roles}</span>
-            <span class="stat__label">Roles</span>
-        </article>
-        <article class="stat">
-            <span class="stat__num">{counts.users}</span>
-            <span class="stat__label">Users</span>
-        </article>
-        <article class="stat">
-            <span class="stat__num">{counts.members}</span>
-            <span class="stat__label">Members</span>
-        </article>
-    </section>
+<Layout title="Overview" description="Projects, roles, users, and members at a glance.">
+    {
+        stats.success ? (
+            <section class="stats" aria-label="Panel totals">
+                <article class="stat">
+                    <span class="stat__num">{counts.projects}</span>
+                    <span class="stat__label">Projects</span>
+                </article>
+                <article class="stat">
+                    <span class="stat__num">{counts.roles}</span>
+                    <span class="stat__label">Roles</span>
+                </article>
+                <article class="stat">
+                    <span class="stat__num">{counts.users}</span>
+                    <span class="stat__label">Users</span>
+                </article>
+                <article class="stat">
+                    <span class="stat__num">{counts.members}</span>
+                    <span class="stat__label">Members</span>
+                </article>
+            </section>
+        ) : (
+            <Notice tone="danger" title="Couldn't load panel totals.">
+                {stats.data} <a href="/">Reload</a>
+            </Notice>
+        )
+    }
 
     <section class="panel">
-        <h2>Per project</h2>
+        <div class="panel__head">
+            <div>
+                <h2>Projects</h2>
+                <p class="muted">Roles and members per project.</p>
+            </div>
+            <a class="panel__link" href="/projects">View all</a>
+        </div>
+
         {
-            projects.length === 0 ? (
-                <p class="muted">No projects yet. Please add a project.</p>
-            ) : (
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Project</th>
-                            <th>Roles</th>
-                            <th>Members</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {projects.map((p) => (
+            overview.success ? (
+                projects.length === 0 ? (
+                    <EmptyState
+                        title="No projects yet"
+                        text="Connect a Worker to create its Access application and start assigning roles."
+                    >
+                        <a class="link-arrow" href="/projects">
+                            Open projects
+                        </a>
+                    </EmptyState>
+                ) : (
+                    <table>
+                        <caption class="sr-only">
+                            Roles and members per project
+                        </caption>
+                        <thead>
                             <tr>
-                                <td>
-                                    <a href={`/projects/${p.name}`}>{p.name}</a>
-                                </td>
-                                <td>{p.roles}</td>
-                                <td>{p.members}</td>
+                                <th scope="col">Project</th>
+                                <th scope="col" class="num-col">
+                                    Roles
+                                </th>
+                                <th scope="col" class="num-col">
+                                    Members
+                                </th>
                             </tr>
-                        ))}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            {projects.map((p) => (
+                                <tr>
+                                    <td>
+                                        <a href={`/projects/${p.name}`}>
+                                            {p.name}
+                                        </a>
+                                    </td>
+                                    <td class="num-col">{p.roles}</td>
+                                    <td class="num-col">{p.members}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )
+            ) : (
+                <Notice tone="danger" title="Couldn't load project totals.">
+                    {overview.data} <a href="/">Reload</a>
+                </Notice>
             )
         }
     </section>
-
-    {stats.success ? null : <p class="muted">{stats.data}</p>}
 </Layout>

@@ -24,7 +24,7 @@ const {...rest} = Astro.props
         }
 
         &:hover:not(:disabled) {
-            border-color: #2b3a4d;
+            border-color: var(--border-hover);
         }
 
         &:focus-visible {
@@ -36,6 +36,12 @@ const {...rest} = Astro.props
         &:disabled {
             opacity: 0.5;
             cursor: not-allowed;
+        }
+    }
+
+    @media (max-width: 520px) {
+        input {
+            min-height: 44px;
         }
     }
 </style>

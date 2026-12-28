@@ -1,5 +1,7 @@
 ---
 import Button from "@/components/Button.astro";
+import EmptyState from "@/components/EmptyState.astro";
+import Notice from "@/components/Notice.astro";
 import PathForm from "@/components/Modals/PathForm.astro";
 import Layout from "@/layout/layout.astro";
 import CanWritePermission from "@/lib/Auth/CanWritePermission";
@@ -8,6 +10,7 @@ import GetPaths from "@/lib/Paths/GetPaths";
 
 import "@/styles/table.scss";
 
+const name = Astro.params.slug;
 const appID = Astro.locals.appID;
 const canWrite = await CanWritePermission(Astro.locals);
 
@@ -19,75 +22,101 @@ const pathList: string[] = paths.success ? paths.data : [];
 ---
 
 <Layout
-    title="Protect paths"
-    description="Protect paths of project using Cloudflare Access"
+    eyebrow={`Project · ${name}`}
+    title="Protected paths"
+    description="Choose which routes require Cloudflare Access."
 >
-    {canWrite && <PathForm action="add" text="Add Path" data={{ domains: domainList }} />}
+    <div class="page-toolbar">
+        <p class="page-count">
+            {pathList.length} {pathList.length === 1 ? "path" : "paths"}
+        </p>
+        {
+            canWrite && (
+                <PathForm
+                    action="add"
+                    text="Add path"
+                    triggerLabel="Add a protected path"
+                    data={{ domains: domainList }}
+                />
+            )
+        }
+    </div>
 
-    <table>
-        <thead>
-            <tr>
-                <th>Path</th>
-                {canWrite && <th />}
-            </tr>
-        </thead>
-        <tbody>
-            {
-                pathList.map((i) => (
+    {
+        canWrite && domains && !domains.success && (
+            <Notice tone="danger" title="Couldn't load domains.">
+                {domains.data} <a href={`/projects/${name}/path`}>Reload</a>
+            </Notice>
+        )
+    }
+
+    {
+        canWrite && domains?.success && domainList.length === 0 && (
+            <Notice title="No domain available.">
+                Deploy this Worker first so Cloudflare can assign a workers.dev
+                hostname.
+            </Notice>
+        )
+    }
+
+    {
+        !paths.success ? (
+            <Notice tone="danger" title="Couldn't load protected paths.">
+                {paths.data} <a href={`/projects/${name}/path`}>Reload</a>
+            </Notice>
+        ) : pathList.length === 0 ? (
+            <EmptyState
+                title="No protected paths yet"
+                text={
+                    canWrite
+                        ? "Add a path to require Cloudflare Access for that route."
+                        : "No routes in this project are protected by Access yet."
+                }
+            />
+        ) : (
+            <table>
+                <caption class="sr-only">Protected paths in this project</caption>
+                <thead>
                     <tr>
-                        <td>{i}</td>
+                        <th scope="col">Path</th>
                         {canWrite && (
-                            <td>
-                                {pathList.length <= 1 ? null : (
-                                    <Button
-                                        class="row-delete"
-                                        data-id={i}
-                                        data-app={appID}
-                                    >
-                                        Delete
-                                    </Button>
-                                )}
-                                <PathForm
-                                    action="edit"
-                                    text="Edit"
-                                    data={{ domains: domainList, uri: i }}
-                                />
-                            </td>
+                            <th scope="col">
+                                <span class="sr-only">Actions</span>
+                            </th>
                         )}
                     </tr>
-                ))
-            }
-        </tbody>
-    </table>
-
-    {paths.success ? null : <p class="muted">{paths.data}</p>}
+                </thead>
+                <tbody>
+                    {pathList.map((i) => (
+                        <tr>
+                            <td>{i}</td>
+                            {canWrite && (
+                                <td>
+                                    {pathList.length <= 1 ? null : (
+                                        <Button
+                                            class="row-delete"
+                                            type="button"
+                                            data-delete="path"
+                                            data-id={i}
+                                            data-app={appID}
+                                            data-confirm={`Remove protected path ${i}?`}
+                                            aria-label={`Delete protected path ${i}`}
+                                        >
+                                            Delete
+                                        </Button>
+                                    )}
+                                    <PathForm
+                                        action="edit"
+                                        text="Edit"
+                                        triggerLabel={`Edit protected path ${i}`}
+                                        data={{ domains: domainList, uri: i }}
+                                    />
+                                </td>
+                            )}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        )
+    }
 </Layout>
-
-{
-    canWrite && (
-        <script type="module">
-            import { actions } from "astro:actions";
-
-            document.querySelectorAll(".row-delete").forEach((i) => {
-                i.addEventListener("click", async () => {
-                    if (
-                        !(await window.Confirm(
-                            `Remove protected path ${i.dataset.id}?`
-                        ))
-                    )
-                        return;
-                    window.SetLoading(true);
-                    const error = await window.ActionError(
-                        actions.Paths.Delete({
-                            appID: i.dataset.app,
-                            path: i.dataset.id,
-                        })
-                    );
-                    window.SetLoading(false);
-                    if (error) return window.Alert(error);
-                    location.reload();
-                });
-            });
-        </script>
-    )
-}

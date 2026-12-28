@@ -1,4 +1,5 @@
 ---
+import { ClientRouter } from "astro:transitions";
 import SideBar from "@/components/SideBar.astro";
 import DataLoader from "@/lib/astro/DataLoader";
 import GetAllProjects from "@/lib/Projects/GetAllProjects";
@@ -11,6 +12,7 @@ const projects = await DataLoader(Astro, "allProjects", GetAllProjects);
 Astro.locals.projects = projects;
 const title = Astro.props.title;
 const description = Astro.props.description;
+const eyebrow = Astro.props.eyebrow;
 ---
 
 <!doctype html>
@@ -18,27 +20,48 @@ const description = Astro.props.description;
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>{title ? title + " · Access Control" : "Access Control"}</title>
+        <meta name="color-scheme" content="dark light" />
+        <meta
+            name="description"
+            content={description ?? "Cloudflare Access management panel."}
+        />
+        <title>{title ? `${title} · Access Control` : "Access Control"}</title>
         <script is:inline>
-            const saved = localStorage.getItem("theme");
-            if (saved) document.documentElement.dataset.theme = saved;
+            try {
+                const saved = localStorage.getItem("theme");
+                if (saved === "light" || saved === "dark") {
+                    document.documentElement.dataset.theme = saved;
+                }
+            } catch {}
         </script>
+        <ClientRouter />
     </head>
     <body>
+        <a class="skip-link" href="#main-content">Skip to content</a>
         <SideBar />
-        <main>
+        <main id="main-content" tabindex="-1" transition:animate="fade">
             <header>
-                {title && <h1>{title}</h1>}
-                {description && <p>{description}</p>}
+                {eyebrow && <p class="eyebrow">{eyebrow}</p>}
+                {title && <h1 transition:name="page-title">{title}</h1>}
+                {description && <p class="description">{description}</p>}
             </header>
             <slot />
         </main>
-        <div id="loading">
-            <div class="spinner"> </div>
+
+        <div id="loading" role="status" aria-live="polite" aria-hidden="true">
+            <div class="loading-card">
+                <div class="spinner" aria-hidden="true"></div>
+                <p id="loading-text">Working…</p>
+            </div>
         </div>
 
-        <dialog id="confirm">
+        <dialog
+            id="confirm"
+            aria-labelledby="confirm-title"
+            aria-describedby="confirm-text"
+        >
             <form method="dialog">
+                <h2 id="confirm-title">Confirm action</h2>
                 <p id="confirm-text"></p>
                 <div>
                     <button value="cancel">Cancel</button>
@@ -47,29 +70,55 @@ const description = Astro.props.description;
             </form>
         </dialog>
 
-        <dialog id="alert">
+        <dialog
+            id="alert"
+            role="alertdialog"
+            aria-labelledby="alert-title"
+            aria-describedby="alert-text"
+        >
             <form method="dialog">
+                <h2 id="alert-title">Request failed</h2>
                 <p id="alert-text"></p>
                 <div>
-                    <button value="ok">OK</button>
+                    <button value="ok" autofocus>OK</button>
                 </div>
             </form>
         </dialog>
 
         <script>
+            import { actions } from "astro:actions";
+
+            let loadingTimer: number | undefined;
+
             window.SetLoading = (isLoading: boolean) => {
                 const loading = document.getElementById("loading");
-                if (loading) {
-                    loading.style.display = isLoading ? "flex" : "none";
+                const text = document.getElementById("loading-text");
+                if (!loading) return;
+
+                window.clearTimeout(loadingTimer);
+
+                if (isLoading) {
+                    if (text) text.textContent = "Working…";
+                    loading.style.display = "flex";
+                    loading.setAttribute("aria-hidden", "false");
+                    loadingTimer = window.setTimeout(() => {
+                        if (text) {
+                            text.textContent =
+                                "Still working — check your connection if this takes much longer.";
+                        }
+                    }, 15000);
+                    return;
                 }
-                document
-                    .querySelectorAll("dialog")
-                    .forEach((dialog) => dialog.close());
+
+                loading.style.display = "none";
+                loading.setAttribute("aria-hidden", "true");
             };
 
             window.Confirm = (text: string) =>
                 new Promise<boolean>((resolve) => {
-                    const dialog = document.getElementById("confirm");
+                    const dialog = document.getElementById(
+                        "confirm"
+                    ) as HTMLDialogElement | null;
                     const label = document.getElementById("confirm-text");
                     if (!dialog || !label) return resolve(false);
                     label.textContent = text;
@@ -83,7 +132,9 @@ const description = Astro.props.description;
                 });
 
             window.Alert = (text: string) => {
-                const dialog = document.getElementById("alert");
+                const dialog = document.getElementById(
+                    "alert"
+                ) as HTMLDialogElement | null;
                 const label = document.getElementById("alert-text");
                 if (!dialog || !label) return;
                 label.textContent = text;
@@ -96,43 +147,201 @@ const description = Astro.props.description;
                 const code = error.code || "INTERNAL_SERVER_ERROR";
                 return `${code}: ${error.message || "Request failed"}`;
             };
+
+            (window as any).ShowFormError = (
+                form: HTMLFormElement,
+                message: string
+            ) => {
+                const existing = form.querySelector(".form-error");
+                if (!message) {
+                    existing?.remove();
+                    return;
+                }
+                const box = existing ?? document.createElement("p");
+                box.className = "form-error";
+                box.setAttribute("role", "alert");
+                box.textContent = message;
+                if (!existing) form.prepend(box);
+            };
+
+            (window as any).SubmitForm = async (
+                form: HTMLFormElement,
+                run: () => Promise<any>
+            ) => {
+                if (form.dataset.pending === "true") return;
+
+                const submit = form.querySelector<HTMLButtonElement>(
+                    'button[type="submit"]'
+                );
+                const wasDisabled = submit?.disabled ?? false;
+
+                form.dataset.pending = "true";
+                if (submit) submit.disabled = true;
+                (window as any).ShowFormError(form, "");
+                window.SetLoading(true);
+
+                let error: string | null = null;
+
+                try {
+                    error = await window.ActionError(run());
+                } catch {
+                    error =
+                        "NETWORK_ERROR: Couldn't reach the server. Check your connection and try again.";
+                }
+
+                if (!error) {
+                    window.location.reload();
+                    return;
+                }
+
+                form.dataset.pending = "false";
+                if (submit) submit.disabled = wasDisabled;
+                window.SetLoading(false);
+                (window as any).ShowFormError(form, error);
+            };
+
+            if (!(window as any).__deleteBound) {
+                (window as any).__deleteBound = true;
+
+                document.addEventListener("click", async (event) => {
+                    const target = event.target as Element | null;
+                    const button = target?.closest<HTMLButtonElement>(
+                        "[data-delete]"
+                    );
+                    if (!button || button.dataset.pending === "true") return;
+
+                    event.preventDefault();
+
+                    const kind = button.dataset.delete;
+                    const message =
+                        button.dataset.confirm ?? "Delete this item?";
+                    if (!(await window.Confirm(message))) return;
+
+                    button.dataset.pending = "true";
+                    button.disabled = true;
+                    window.SetLoading(true);
+
+                    let call: Promise<any>;
+
+                    if (kind === "project") {
+                        call = actions.Project.Delete({
+                            projectID: button.dataset.id ?? "",
+                            appID: button.dataset.app ?? "",
+                        });
+                    } else if (kind === "user") {
+                        call = actions.User.Delete({
+                            email: button.dataset.email ?? "",
+                        });
+                    } else if (kind === "role") {
+                        call = actions.Roles.Delete({
+                            roleID: button.dataset.id ?? "",
+                        });
+                    } else if (kind === "member") {
+                        call = actions.Member.Delete({
+                            email: button.dataset.email ?? "",
+                            projectID: button.dataset.project ?? "",
+                            appID: button.dataset.app ?? "",
+                        });
+                    } else if (kind === "path") {
+                        call = actions.Paths.Delete({
+                            appID: button.dataset.app ?? "",
+                            path: button.dataset.id ?? "",
+                        });
+                    } else {
+                        button.dataset.pending = "false";
+                        button.disabled = false;
+                        window.SetLoading(false);
+                        return;
+                    }
+
+                    let error: string | null = null;
+
+                    try {
+                        error = await window.ActionError(call);
+                    } catch {
+                        error =
+                            "NETWORK_ERROR: Couldn't reach the server. Check your connection and try again.";
+                    }
+
+                    if (error) {
+                        button.dataset.pending = "false";
+                        button.disabled = false;
+                        window.SetLoading(false);
+                        window.Alert(error);
+                        return;
+                    }
+
+                    window.location.reload();
+                });
+            }
         </script>
 
         <style lang="scss">
             header {
                 margin-bottom: 4px;
 
-                h1 {
-                    margin: 0;
-                    font-size: 24px;
-                    font-weight: 600;
+                .eyebrow {
+                    margin: 0 0 6px;
+                    color: var(--text-muted);
+                    font-family: var(--font-mono);
+                    font-size: 11px;
+                    letter-spacing: 0.08em;
+                    text-transform: uppercase;
                 }
 
-                p {
-                    margin: 4px 0 0;
+                h1 {
+                    margin: 0;
+                    font-size: 25px;
+                    font-weight: 600;
+                    letter-spacing: -0.02em;
+                }
+
+                .description {
+                    max-width: 62ch;
+                    margin: 5px 0 0;
                     color: var(--text-muted);
                     font-size: var(--fs-sm);
                 }
             }
 
-            .spinner {
-                width: 40px;
-                height: 40px;
-                border: 4px solid var(--inset-hi);
-                border-top-color: var(--accent-strong);
-                border-radius: 50%;
-                animation: spin 1s linear infinite;
-            }
-
             #loading {
                 position: fixed;
                 inset: 0;
+                z-index: 50;
                 display: none;
-                justify-content: center;
                 align-items: center;
+                justify-content: center;
                 background: var(--backdrop);
-                backdrop-filter: blur(2px);
-                z-index: 10;
+                backdrop-filter: blur(3px);
+            }
+
+            .loading-card {
+                display: grid;
+                justify-items: center;
+                gap: 14px;
+                min-width: 190px;
+                padding: 22px 24px;
+                border: 1px solid var(--border-strong);
+                border-radius: var(--radius-md);
+                background: var(--bg-raised);
+                box-shadow: var(--shadow-pop);
+                text-align: center;
+            }
+
+            .loading-card p {
+                margin: 0;
+                color: var(--text-secondary);
+                font-size: var(--fs-sm);
+                text-wrap: pretty;
+            }
+
+            .spinner {
+                width: 34px;
+                height: 34px;
+                border: 3px solid var(--border-strong);
+                border-top-color: var(--accent);
+                border-radius: 50%;
+                animation: spin 0.9s linear infinite;
             }
 
             @keyframes spin {

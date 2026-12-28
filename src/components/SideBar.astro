@@ -2,7 +2,6 @@
 import DataLoader from "@/lib/astro/DataLoader";
 import GetAllProjects from "@/lib/Projects/GetAllProjects";
 import type { Project } from "@/types";
-import { env } from "cloudflare:workers";
 
 const allProjects = await DataLoader(Astro, "allProjects", GetAllProjects);
 const projects: Project[] = allProjects.success ? allProjects.data : [];
@@ -26,10 +25,10 @@ const isActive = (href: string) => {
 };
 
 const navItems = [
-    { href: "/", label: "Home" },
+    { href: "/", label: "Overview" },
     { href: "/admins", label: "Admins" },
     { href: "/users", label: "Users" },
-    { href: "/projects", label: "Project Management" },
+    { href: "/projects", label: "Projects" },
 ];
 
 const projectPages = [
@@ -40,7 +39,7 @@ const projectPages = [
 ];
 ---
 
-<aside transition:persist="">
+<aside id="sidebar" transition:persist="sidebar" data-nav-open="true">
     <header>
         <a class="brand" href="/">
             <span class="brand__mark" aria-hidden="true">CF</span>
@@ -49,9 +48,20 @@ const projectPages = [
                 <span class="brand__meta">Cloudflare Access</span>
             </span>
         </a>
+        <button
+            class="nav-toggle"
+            type="button"
+            aria-controls="primary-nav"
+            aria-expanded="true"
+            aria-label="Toggle navigation"
+        >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+        </button>
     </header>
 
-    <nav>
+    <nav id="primary-nav" aria-label="Primary">
         <ul>
             {
                 navItems.map((item) => (
@@ -106,10 +116,13 @@ const projectPages = [
         </ul>
     </nav>
 
-    <!-- ============================ Footer ============================ -->
     <footer>
         <div class="footer__row">
-            <a class="project-stat" href="/projects">
+            <a
+                class="project-stat"
+                href="/projects"
+                aria-label={`${projects.length} ${projects.length === 1 ? "project" : "projects"}`}
+            >
                 <span class="project-stat__num">{projects.length}</span>
                 <span class="project-stat__label">Projects</span>
             </a>
@@ -117,14 +130,14 @@ const projectPages = [
                 id="theme-toggle"
                 class="theme-toggle"
                 type="button"
-                aria-label="Toggle color theme"
+                aria-label="Switch color theme"
             >
                 Theme
             </button>
         </div>
         <div class="account">
             <span class="account__mail" title={email}>{email}</span>
-            <a class="account__out">Sign out</a>
+            <a class="account__out" href="/cdn-cgi/access/logout" data-astro-reload>Sign out</a>
         </div>
     </footer>
 </aside>
@@ -145,13 +158,7 @@ const projectPages = [
         margin: 0;
         padding: 16px 0 14px;
 
-        background:
-            radial-gradient(
-                120% 90% at 0% 0%,
-                var(--sidebar-glow),
-                transparent 62%
-            ),
-            var(--sidebar-bg);
+        background: var(--sidebar-bg);
         border-right: 1px solid var(--border-subtle);
         box-shadow:
             inset -1px 0 0 var(--inset-hi),
@@ -166,6 +173,10 @@ const projectPages = [
     }
 
     header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
         padding: 0 var(--sidebar-pad-x) 14px;
         margin-bottom: 4px;
         border-bottom: 1px solid var(--border-subtle);
@@ -198,11 +209,8 @@ const projectPages = [
         width: 34px;
         height: 34px;
         border-radius: 9px;
-        background: linear-gradient(145deg, #3f7dff, #7b5cff);
-        box-shadow:
-            0 6px 16px -8px var(--accent-glow),
-            inset 0 1px 0 rgba(255, 255, 255, 0.28);
-        color: #fff;
+        background: var(--accent);
+        color: var(--accent-contrast);
         font-family: var(--font-mono);
         font-size: 12px;
         font-weight: 700;
@@ -231,6 +239,40 @@ const projectPages = [
         font-size: 11.5px;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    .nav-toggle {
+        display: none;
+        place-items: center;
+        flex: none;
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-sm);
+        background: transparent;
+        color: var(--text-secondary);
+        cursor: pointer;
+        transition:
+            background-color 0.16s linear,
+            border-color 0.16s linear,
+            color 0.16s linear;
+
+        svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        &:hover {
+            border-color: var(--border-hover);
+            background: var(--bg-hover);
+            color: var(--text-primary);
+        }
+
+        &:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 2px var(--accent-glow);
+        }
     }
 
     nav {
@@ -269,7 +311,7 @@ const projectPages = [
         position: relative;
         display: flex;
         align-items: center;
-        min-height: 38px;
+        min-height: 40px;
         padding: 8px 12px;
         border-radius: var(--radius-sm);
         color: var(--text-secondary);
@@ -291,7 +333,6 @@ const projectPages = [
             height: 0;
             border-radius: 0 3px 3px 0;
             background: var(--accent);
-            box-shadow: 0 0 12px var(--accent-glow);
             transform: translateY(-50%);
             transition: height 0.2s var(--ease);
         }
@@ -325,7 +366,7 @@ const projectPages = [
         display: flex;
         align-items: center;
         gap: 10px;
-        min-height: 38px;
+        min-height: 40px;
         padding: 8px 12px;
         border-radius: var(--radius-sm);
         color: var(--text-secondary);
@@ -396,7 +437,7 @@ const projectPages = [
     }
 
     details > ul > li > a {
-        min-height: 32px;
+        min-height: 34px;
         padding: 5px 10px;
         font-size: 12.5px;
         color: var(--text-muted);
@@ -407,7 +448,6 @@ const projectPages = [
             height: 1px;
             border-radius: 0;
             background: var(--border-strong);
-            box-shadow: none;
         }
 
         &:hover {
@@ -418,7 +458,7 @@ const projectPages = [
 
     details > ul > li:has(> a[aria-current="page"]) {
         background: var(--accent-dim);
-        box-shadow: inset 0 0 0 1px rgba(76, 141, 255, 0.18);
+        box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--accent) 22%, transparent);
 
         &::before {
             content: "";
@@ -429,7 +469,6 @@ const projectPages = [
             height: 100%;
             border-radius: 2px;
             background: var(--accent);
-            box-shadow: 0 0 10px var(--accent-glow);
         }
 
         > a {
@@ -442,7 +481,7 @@ const projectPages = [
         background: var(--accent-dim);
         color: var(--text-primary);
         font-weight: 600;
-        box-shadow: inset 0 0 0 1px rgba(76, 141, 255, 0.18);
+        box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--accent) 22%, transparent);
 
         &::before {
             height: 60%;
@@ -467,6 +506,7 @@ const projectPages = [
 
     .theme-toggle {
         flex: none;
+        min-height: 30px;
         padding: 3px 10px;
         border: 1px solid var(--border-strong);
         border-radius: 99px;
@@ -497,9 +537,20 @@ const projectPages = [
         display: flex;
         align-items: baseline;
         gap: 7px;
+        min-height: 30px;
         padding: 3px 2px;
         color: inherit;
         text-decoration: none;
+        transition: color 0.16s linear;
+
+        &:hover {
+            color: var(--text-primary);
+        }
+
+        &:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 2px var(--accent-glow);
+        }
     }
 
     .project-stat__num {
@@ -536,7 +587,10 @@ const projectPages = [
     }
 
     .account__out {
+        display: inline-flex;
+        align-items: center;
         flex: none;
+        min-height: 30px;
         padding: 3px 10px;
         border: 1px solid transparent;
         border-radius: 99px;
@@ -567,30 +621,66 @@ const projectPages = [
             position: static;
             width: 100%;
             height: auto;
+            padding: 12px 0 10px;
             border-right: 0;
             border-bottom: 1px solid var(--border-subtle);
             box-shadow: none;
         }
 
+        header {
+            padding: 0 var(--sidebar-pad-x) 10px;
+            margin-bottom: 0;
+            border-bottom: 0;
+        }
+
+        .nav-toggle {
+            display: inline-grid;
+            width: 44px;
+            height: 44px;
+        }
+
+        aside[data-nav-open="false"] nav {
+            display: none;
+        }
+
         nav {
-            max-height: 42vh;
-            padding-bottom: 10px;
+            max-height: min(52vh, 420px);
+            padding: 10px var(--sidebar-pad-x) 0;
+            border-top: 1px solid var(--border-subtle);
         }
 
         footer {
             flex-direction: row;
             align-items: center;
             justify-content: space-between;
-            gap: 16px;
-            margin-top: 6px;
+            flex-wrap: wrap;
+            gap: 8px 16px;
+            margin-top: 8px;
+            padding-top: 10px;
         }
 
         .footer__row {
-            gap: 14px;
+            gap: 12px;
         }
 
         .account {
-            flex: 0 1 auto;
+            flex: 1 1 200px;
+            justify-content: flex-end;
+        }
+
+        nav a,
+        summary {
+            min-height: 44px;
+        }
+
+        details > ul > li > a {
+            min-height: 44px;
+        }
+
+        .theme-toggle,
+        .account__out,
+        .project-stat {
+            min-height: 44px;
         }
     }
 </style>
@@ -598,12 +688,9 @@ const projectPages = [
 <script>
     const normalize = (path: string) => path.replace(/\/+$/, "") || "/";
 
-    (document.querySelector(".account__out") as any).href =
-        "/cdn-cgi/access/logout";
-
     const syncActiveState = () => {
         const current = normalize(window.location.pathname);
-        const aside = document.querySelector("aside");
+        const aside = document.querySelector<HTMLElement>("#sidebar");
         if (!aside) return;
 
         aside.querySelectorAll("a[href]").forEach((a) => {
@@ -628,8 +715,66 @@ const projectPages = [
         });
     };
 
+    const aside = document.querySelector<HTMLElement>("#sidebar");
+    const navToggle = document.querySelector<HTMLButtonElement>(".nav-toggle");
+    const mobileNav = window.matchMedia("(max-width: 860px)");
+
+    const setNavOpen = (open: boolean) => {
+        if (!aside || !navToggle) return;
+        aside.dataset.navOpen = String(open);
+        navToggle.setAttribute("aria-expanded", String(open));
+    };
+
+    const syncNav = (reset = false) => {
+        if (!aside || !navToggle) return;
+        if (!mobileNav.matches) {
+            setNavOpen(true);
+            return;
+        }
+        if (reset || aside.dataset.navBound !== "true") {
+            setNavOpen(false);
+            aside.dataset.navBound = "true";
+        }
+    };
+
     syncActiveState();
-    document.addEventListener("astro:page-load", syncActiveState);
+    syncNav(true);
+
+    if (!(window as any).__sidebarBound) {
+        (window as any).__sidebarBound = true;
+        document.addEventListener("astro:page-load", () => {
+            syncActiveState();
+            syncNav();
+        });
+
+        if (navToggle) {
+            navToggle.addEventListener("click", () => {
+                if (!aside) return;
+                setNavOpen(aside.dataset.navOpen !== "true");
+            });
+        }
+
+        if (aside) {
+            aside.querySelectorAll("nav a").forEach((a) => {
+                a.addEventListener("click", () => {
+                    if (mobileNav.matches) setNavOpen(false);
+                });
+            });
+        }
+
+        mobileNav.addEventListener("change", () => syncNav(true));
+
+        document.addEventListener("keydown", (event) => {
+            if (
+                event.key === "Escape" &&
+                mobileNav.matches &&
+                aside?.dataset.navOpen === "true"
+            ) {
+                setNavOpen(false);
+                navToggle?.focus();
+            }
+        });
+    }
 
     const root = document.documentElement;
     const toggle = document.getElementById("theme-toggle");
@@ -642,16 +787,40 @@ const projectPages = [
     if (toggle) {
         const paintToggle = () => {
             const dark = isDark();
+            const label = dark
+                ? "Switch to light theme"
+                : "Switch to dark theme";
             toggle.textContent = dark ? "Light" : "Dark";
-            toggle.setAttribute("aria-pressed", String(!dark));
+            toggle.setAttribute("aria-label", label);
+            toggle.title = label;
         };
 
-        toggle.addEventListener("click", () => {
-            root.dataset.theme = isDark() ? "light" : "dark";
-            localStorage.setItem("theme", root.dataset.theme);
+        const applyTheme = (theme: string) => {
+            root.dataset.theme = theme;
+            try {
+                localStorage.setItem("theme", theme);
+            } catch {}
             paintToggle();
-        });
+        };
 
         paintToggle();
+
+        if (toggle.dataset.bound !== "true") {
+            toggle.dataset.bound = "true";
+            toggle.addEventListener("click", () => {
+                const next = isDark() ? "light" : "dark";
+                const start = (document as any).startViewTransition;
+
+                if (
+                    typeof start === "function" &&
+                    !window.matchMedia("(prefers-reduced-motion: reduce)")
+                        .matches
+                ) {
+                    start.call(document, () => applyTheme(next));
+                } else {
+                    applyTheme(next);
+                }
+            });
+        }
     }
 </script>

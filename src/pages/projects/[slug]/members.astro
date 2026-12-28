@@ -1,6 +1,8 @@
 ---
 import Layout from "@/layout/layout.astro";
 import CanWritePermission from "@/lib/Auth/CanWritePermission";
+import EmptyState from "@/components/EmptyState.astro";
+import Notice from "@/components/Notice.astro";
 import GetAllRoles from "@/lib/Roles/GetAllRoles";
 import GetAllUsers from "@/lib/Users/GetAllUsers";
 import MemberForm from "@/components/Modals/MemberForm.astro";
@@ -10,6 +12,7 @@ import type { Member, Role, User } from "@/types";
 
 import "@/styles/table.scss";
 
+const name = Astro.params.slug;
 const canWrite = await CanWritePermission(Astro.locals);
 const projectID = Astro.locals.projectID;
 const appID = Astro.locals.appID;
@@ -22,92 +25,128 @@ const userList: User[] = users?.success ? users.data : [];
 
 const members = await GetMembers(projectID);
 const memberList: Member[] = members.success ? members.data : [];
+
+const optionLoadError =
+    (roles && !roles.success ? roles.data : "") ||
+    (users && !users.success ? users.data : "");
+
+const missingBefore = optionLoadError
+    ? ""
+    : [
+          roles?.success && roleList.length === 0
+              ? "create at least one role"
+              : null,
+          users?.success && userList.length === 0
+              ? "add at least one user"
+              : null,
+      ]
+          .filter(Boolean)
+          .join(" and ");
 ---
 
-<Layout title="Members" description="Members of project">
+<Layout
+    eyebrow={`Project · ${name}`}
+    title="Members"
+    description="Grant one role per person and keep the Access allow-list in sync."
+>
+    <div class="page-toolbar">
+        <p class="page-count">
+            {memberList.length} {memberList.length === 1 ? "member" : "members"}
+        </p>
+        {
+            canWrite && (
+                <MemberForm
+                    action="add"
+                    roles={roleList}
+                    text="Add member"
+                    triggerLabel="Add a member"
+                    projectID={projectID}
+                    user={userList}
+                />
+            )
+        }
+    </div>
+
     {
-        canWrite && (
-            <MemberForm
-                action="add"
-                roles={roleList}
-                text="Add Member"
-                projectID={projectID}
-                user={userList}
-            />
+        canWrite && optionLoadError && (
+            <Notice tone="danger" title="Couldn't load form options.">
+                {optionLoadError} <a href={`/projects/${name}/members`}>Reload</a>
+            </Notice>
         )
     }
 
-    <table>
-        <thead>
-            <tr>
-                <th>User Name</th>
-                <th>Email</th>
-                <th>Role Name</th>
-                {canWrite && <th />}
-            </tr>
-        </thead>
-        <tbody>
-            {
-                memberList.map((m) => (
+    {
+        canWrite && missingBefore && (
+            <Notice title="Before adding a member:">
+                {missingBefore}.
+            </Notice>
+        )
+    }
+
+    {
+        !members.success ? (
+            <Notice tone="danger" title="Couldn't load members.">
+                {members.data} <a href={`/projects/${name}/members`}>Reload</a>
+            </Notice>
+        ) : memberList.length === 0 ? (
+            <EmptyState
+                title="No members yet"
+                text={
+                    canWrite
+                        ? "Add a member to grant a role and sync the Cloudflare Access allow-list."
+                        : "No members have been assigned to this project yet."
+                }
+            />
+        ) : (
+            <table>
+                <caption class="sr-only">Members of this project</caption>
+                <thead>
                     <tr>
-                        <td>{m.userName}</td>
-                        <td>{m.email}</td>
-                        <td>{m.roleName}</td>
+                        <th scope="col">User</th>
+                        <th scope="col">Email</th>
+                        <th scope="col">Role</th>
                         {canWrite && (
-                            <td>
-                                <Button
-                                    class="row-delete"
-                                    data-project={projectID}
-                                    data-email={m.email}
-                                    data-app={appID}
-                                >
-                                    Delete
-                                </Button>
-                                <MemberForm
-                                    action="edit"
-                                    text="Edit"
-                                    roles={roleList}
-                                    projectID={projectID}
-                                    user={userList}
-                                    data={m}
-                                />
-                            </td>
+                            <th scope="col">
+                                <span class="sr-only">Actions</span>
+                            </th>
                         )}
                     </tr>
-                ))
-            }
-        </tbody>
-    </table>
-
-    {members.success ? null : <p class="muted">{members.data}</p>}
+                </thead>
+                <tbody>
+                    {memberList.map((m) => (
+                        <tr>
+                            <td>{m.userName}</td>
+                            <td>{m.email}</td>
+                            <td>{m.roleName}</td>
+                            {canWrite && (
+                                <td>
+                                    <Button
+                                        class="row-delete"
+                                        type="button"
+                                        data-delete="member"
+                                        data-project={projectID}
+                                        data-email={m.email}
+                                        data-app={appID}
+                                        data-confirm={`Remove ${m.email} from this project? Their Access access is revoked too.`}
+                                        aria-label={`Remove ${m.userName} from this project`}
+                                    >
+                                        Delete
+                                    </Button>
+                                    <MemberForm
+                                        action="edit"
+                                        text="Edit"
+                                        triggerLabel={`Edit member ${m.userName}`}
+                                        roles={roleList}
+                                        projectID={projectID}
+                                        user={userList}
+                                        data={m}
+                                    />
+                                </td>
+                            )}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        )
+    }
 </Layout>
-
-{
-    canWrite && (
-        <script type="module">
-            import { actions } from "astro:actions";
-
-            document.querySelectorAll(".row-delete").forEach((i) => {
-                i.addEventListener("click", async () => {
-                    if (
-                        !(await window.Confirm(
-                            `Remove ${i.dataset.email} from this project? Their Access access is revoked too.`
-                        ))
-                    )
-                        return;
-                    window.SetLoading(true);
-                    const error = await window.ActionError(
-                        actions.Member.Delete({
-                            email: i.dataset.email,
-                            projectID: i.dataset.project,
-                            appID: i.dataset.app,
-                        })
-                    );
-                    window.SetLoading(false);
-                    if (error) return window.Alert(error);
-                    location.reload();
-                });
-            });
-        </script>
-    )
-}

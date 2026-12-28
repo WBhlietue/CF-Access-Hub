@@ -1,11 +1,42 @@
 ---
 import "@/styles/modal.scss";
 
-const id = Astro.props.id
+const { id, title, description, text, triggerLabel } = Astro.props;
 ---
-<button class="modal-trigger" commandfor={id} command="show-modal">
-    <slot name="button"></slot>
+
+<button
+    class="modal-trigger"
+    type="button"
+    commandfor={id}
+    command="show-modal"
+    aria-haspopup="dialog"
+    aria-label={triggerLabel}
+>
+    {text}
 </button>
-<dialog id={id}>
-    <slot ></slot>
+<dialog
+    id={id}
+    aria-labelledby={`${id}-title`}
+    aria-describedby={description ? `${id}-description` : undefined}
+>
+    <section>
+        <header class="modal-head">
+            <div>
+                <h2 id={`${id}-title`}>{title}</h2>
+                {description && <p id={`${id}-description`}>{description}</p>}
+            </div>
+            <button
+                class="modal-close"
+                type="button"
+                commandfor={id}
+                command="close"
+                aria-label="Close dialog"
+            >
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                    <path d="M5 5l10 10M15 5L5 15" />
+                </svg>
+            </button>
+        </header>
+        <slot />
+    </section>
 </dialog>

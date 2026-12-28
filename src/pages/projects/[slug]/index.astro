@@ -1,5 +1,7 @@
 ---
 import Layout from "@/layout/layout.astro";
+import EmptyState from "@/components/EmptyState.astro";
+import Notice from "@/components/Notice.astro";
 import ProjectExist from "@/lib/Projects/ProjectExist";
 import GetPaths from "@/lib/Paths/GetPaths";
 import GetMembers from "@/lib/Members/GetMembers";
@@ -9,7 +11,8 @@ import type { Member, Project, Role } from "@/types";
 import "@/styles/card.scss";
 import "@/styles/table.scss";
 
-const found = await ProjectExist(Astro.params.slug ?? "");
+const slug = Astro.params.slug ?? "";
+const found = await ProjectExist(slug);
 const project: Project | null = found.success ? found.data[0] : null;
 
 const paths = await GetPaths(Astro.locals.appID);
@@ -22,9 +25,13 @@ const members = await GetMembers(Astro.locals.projectID);
 const memberList: Member[] = members.success ? members.data : [];
 ---
 
-<Layout title={project?.name} description="Project overview">
+<Layout
+    eyebrow="Project"
+    title={project?.name ?? "Project"}
+    description="Access app, protected paths, roles, and members for this project."
+>
     <section class="panel">
-        <h2>Project</h2>
+        <h2>Project details</h2>
         <dl class="kv">
             <dt>Name</dt>
             <dd>{project?.name || "—"}</dd>
@@ -38,9 +45,20 @@ const memberList: Member[] = members.success ? members.data : [];
     </section>
 
     <section class="panel">
-        <h2>Protected paths</h2>
+        <div class="panel__head">
+            <div>
+                <h2>Protected paths</h2>
+                <p class="muted">Routes that require Cloudflare Access.</p>
+            </div>
+            <a class="panel__link" href={`/projects/${slug}/path`}>Manage</a>
+        </div>
+
         {
-            pathList.length > 0 ? (
+            !paths.success ? (
+                <Notice tone="danger" title="Couldn't load protected paths.">
+                    {paths.data} <a href={`/projects/${slug}`}>Reload</a>
+                </Notice>
+            ) : pathList.length > 0 ? (
                 <ul class="list">
                     {pathList.map((path) => (
                         <li>
@@ -49,22 +67,35 @@ const memberList: Member[] = members.success ? members.data : [];
                     ))}
                 </ul>
             ) : (
-                <p class="muted">
-                    {paths.success ? "No protected path yet." : paths.data}
-                </p>
+                <EmptyState
+                    title="No protected paths yet"
+                    text="Add a path to require Cloudflare Access for that route."
+                />
             )
         }
     </section>
 
     <section class="panel">
-        <h2>Roles</h2>
+        <div class="panel__head">
+            <div>
+                <h2>Roles</h2>
+                <p class="muted">Permission payloads available in this project.</p>
+            </div>
+            <a class="panel__link" href={`/projects/${slug}/roles`}>Manage</a>
+        </div>
+
         {
-            roleList.length > 0 ? (
+            !roles.success ? (
+                <Notice tone="danger" title="Couldn't load roles.">
+                    {roles.data} <a href={`/projects/${slug}`}>Reload</a>
+                </Notice>
+            ) : roleList.length > 0 ? (
                 <table>
+                    <caption class="sr-only">Roles in this project</caption>
                     <thead>
                         <tr>
-                            <th>Role</th>
-                            <th>Permissions</th>
+                            <th scope="col">Role</th>
+                            <th scope="col">Permissions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -81,24 +112,37 @@ const memberList: Member[] = members.success ? members.data : [];
                     </tbody>
                 </table>
             ) : (
-                <p class="muted">
-                    {roles.success ? "No role yet." : roles.data}
-                </p>
+                <EmptyState
+                    title="No roles yet"
+                    text="Create a role to define what members can do inside this project."
+                />
             )
         }
     </section>
 
     <section class="panel">
-        <h2>Members</h2>
+        <div class="panel__head">
+            <div>
+                <h2>Members</h2>
+                <p class="muted">People with a role in this project.</p>
+            </div>
+            <a class="panel__link" href={`/projects/${slug}/members`}>Manage</a>
+        </div>
+
         {
-            memberList.length > 0 ? (
+            !members.success ? (
+                <Notice tone="danger" title="Couldn't load members.">
+                    {members.data} <a href={`/projects/${slug}`}>Reload</a>
+                </Notice>
+            ) : memberList.length > 0 ? (
                 <table>
+                    <caption class="sr-only">Members of this project</caption>
                     <thead>
                         <tr>
-                            <th>User</th>
-                            <th>Email</th>
-                            <th>Role</th>
-                            <th>Permissions</th>
+                            <th scope="col">User</th>
+                            <th scope="col">Email</th>
+                            <th scope="col">Role</th>
+                            <th scope="col">Permissions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -117,9 +161,10 @@ const memberList: Member[] = members.success ? members.data : [];
                     </tbody>
                 </table>
             ) : (
-                <p class="muted">
-                    {members.success ? "No member yet." : members.data}
-                </p>
+                <EmptyState
+                    title="No members yet"
+                    text="Add a member to grant a role and sync the Access allow-list."
+                />
             )
         }
     </section>

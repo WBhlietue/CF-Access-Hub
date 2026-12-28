@@ -10,74 +10,90 @@ import "@/styles/modal.scss";
 const action: string = Astro.props.action;
 const id: string = Astro.props.id || GenerateID("modal");
 const text = Astro.props.text;
+const triggerLabel = Astro.props.triggerLabel ?? text;
 const data: Member | undefined = Astro.props.data;
 const user: User[] = Astro.props.user ?? [];
 const roles: Role[] = Astro.props.roles ?? [];
 const projectID: string = Astro.props.projectID;
 const appID = Astro.locals.appID;
+const fieldId = (name: string) => `${id}-${name}`;
+const title = action === "add" ? "Add member" : "Edit member";
+const description =
+    action === "add"
+        ? "Grant a user one role in this project and sync the Access allow-list."
+        : "Change this member's role. The Access allow-list is updated with it.";
 ---
 
-<Modal id={id}>
-    <label slot="button"> {text}</label>
+<Modal
+    id={id}
+    text={text}
+    triggerLabel={triggerLabel}
+    title={title}
+    description={description}
+>
     <inline-element>
-        <section>
-            <form
-                data-action={action}
-                data-project={projectID}
-                data-app={appID}
-                data-email={data?.email}
-            >
-                <div>
-                    <label for="email">Email</label>
-                    {
-                        action === "add" ? (
-                            <select name="email" id="email" required>
-                                {user.map((u) => (
+        <form
+            data-action={action}
+            data-project={projectID}
+            data-app={appID}
+            data-email={data?.email}
+        >
+            <div>
+                <label for={fieldId("email")}>Email</label>
+                {
+                    action === "add" ? (
+                        <select id={fieldId("email")} name="email" required>
+                            {user.length === 0 ? (
+                                <option value="">No users available</option>
+                            ) : (
+                                user.map((u) => (
                                     <option value={u.email}>{u.email}</option>
-                                ))}
-                            </select>
-                        ) : (
-                            <Input
-                                id="email"
-                                name="email"
-                                value={data?.email}
-                                readonly
-                                tabindex={-1}
-                            />
-                        )
-                    }
-                </div>
+                                ))
+                            )}
+                        </select>
+                    ) : (
+                        <Input
+                            id={fieldId("email")}
+                            name="email"
+                            value={data?.email}
+                            readonly
+                            tabindex={-1}
+                        />
+                    )
+                }
+            </div>
 
-                <div>
-                    <label for="role">Role</label>
-                    <select name="roleID" id="role" required>
-                        {
-                            roles.map((r) => (
-                                <option
-                                    value={r.roleID}
-                                    selected={r.roleID === data?.roleID}
-                                >
-                                    {r.roleName}
-                                </option>
-                            ))
-                        }
-                    </select>
-                </div>
+            <div>
+                <label for={fieldId("role")}>Role</label>
+                <select id={fieldId("role")} name="roleID" required>
+                    {roles.length === 0 ? (
+                        <option value="">No roles available</option>
+                    ) : (
+                        roles.map((r) => (
+                            <option
+                                value={r.roleID}
+                                selected={r.roleID === data?.roleID}
+                            >
+                                {r.roleName}
+                            </option>
+                        ))
+                    )}
+                </select>
+            </div>
 
-                <div>
-                    <Button
-                        type="submit"
-                        disabled={action === "add" &&
-                            (user.length === 0 || roles.length === 0)}
-                    >
-                        {action === "add" ? "Add Member" : "Save changes"}
-                    </Button>
-                    <Button type="button" commandfor={id} command="close"
-                        >Cancel</Button
-                    >
-                </div>
-            </form>
-        </section>
+            <div>
+                <Button
+                    type="submit"
+                    disabled={action === "add" &&
+                        (user.length === 0 || roles.length === 0)}
+                >
+                    {action === "add" ? "Add member" : "Save changes"}
+                </Button>
+                <Button type="button" commandfor={id} command="close"
+                    >Cancel</Button
+                >
+            </div>
+        </form>
     </inline-element>
 </Modal>
 
@@ -87,29 +103,36 @@ const appID = Astro.locals.appID;
     class InlineElement extends HTMLElement {
         connectedCallback() {
             const form = this.querySelector("form");
-            const action = form.dataset.action;
-            form.addEventListener("submit", async (e) => {
-                e.preventDefault();
-                window.SetLoading(true);
+            if (!form) return;
+
+            form.addEventListener("submit", (event) => {
+                event.preventDefault();
                 const payload: any = Object.fromEntries(
                     new FormData(form).entries()
                 );
-                payload.projectID = form.dataset.project;
+                const action = form.dataset.action;
+                const projectID = form.dataset.project ?? "";
 
-                const call =
-                    action === "add"
-                        ? actions.Member.Add({
-                              ...payload,
-                              appID: form.dataset.app,
-                          })
-                        : actions.Member.Edit(payload);
-                const error = await window.ActionError(call);
-                window.SetLoading(false);
-                if (error) return window.Alert(error);
-                location.reload();
+                (window as any).SubmitForm(form, () => {
+                    if (action === "add") {
+                        return actions.Member.Add({
+                            projectID,
+                            email: payload.email,
+                            roleID: payload.roleID,
+                            appID: form.dataset.app ?? "",
+                        });
+                    }
+
+                    return actions.Member.Edit({
+                        projectID,
+                        email: payload.email,
+                        roleID: payload.roleID,
+                    });
+                });
             });
         }
     }
+
     if (!customElements.get("inline-element"))
         customElements.define("inline-element", InlineElement);
 </script>

@@ -11,78 +11,79 @@ const action: string = Astro.props.action;
 const noExistProject: string[] = Astro.props.noExistProject ?? [];
 const id: string = Astro.props.id || GenerateID("modal");
 const text = Astro.props.text;
+const triggerLabel = Astro.props.triggerLabel ?? text;
 const data: Project | undefined = Astro.props.data;
+const fieldId = (name: string) => `${id}-${name}`;
+const title = action === "add" ? "Connect a project" : "Edit project";
+const description =
+    action === "add"
+        ? `${noExistProject.length} Worker${noExistProject.length === 1 ? "" : "s"} available to connect.`
+        : "Update how this project appears in the panel.";
 ---
 
-<Modal id={id}>
-    <label slot="button"> {text}</label>
+<Modal
+    id={id}
+    text={text}
+    triggerLabel={triggerLabel}
+    title={title}
+    description={description}
+>
     <inline-element>
-        <section>
+        <form data-action={action} data-project={data?.projectID}>
             {
                 action === "add" && (
                     <div>
-                        <h2>Connect a project</h2>
-                        <span>{noExistProject.length} Workers available</span>
+                        <label for={fieldId("projectID")}>Worker</label>
+                        <select
+                            id={fieldId("projectID")}
+                            name="projectID"
+                            disabled={noExistProject.length === 0}
+                        >
+                            {noExistProject.length === 0 ? (
+                                <option value="">No Worker available</option>
+                            ) : (
+                                noExistProject.map((worker) => (
+                                    <option value={worker}>{worker}</option>
+                                ))
+                            )}
+                        </select>
                     </div>
                 )
             }
 
-            <form data-action={action} data-project={data?.projectID}>
-                {
-                    action === "add" && (
-                        <div>
-                            <label for="projectID">Worker</label>
-                            <select
-                                id="projectID"
-                                name="projectID"
-                                disabled={noExistProject.length === 0}
-                            >
-                                {noExistProject.length === 0 ? (
-                                    <option value="">No Worker available</option>
-                                ) : (
-                                    noExistProject.map((worker) => (
-                                        <option value={worker}>{worker}</option>
-                                    ))
-                                )}
-                            </select>
-                        </div>
-                    )
-                }
+            <div>
+                <label for={fieldId("projectName")}>Project name</label>
+                <Input
+                    id={fieldId("projectName")}
+                    name="projectName"
+                    autocomplete="off"
+                    value={data?.name}
+                    required
+                />
+            </div>
 
-                <div>
-                    <label for="projectName">Project name</label>
-                    <Input
-                        id="projectName"
-                        name="projectName"
-                        autocomplete="off"
-                        value={data?.name}
-                        required
-                    />
-                </div>
+            <div>
+                <label for={fieldId("projectDescription")}>Description</label>
+                <textarea
+                    id={fieldId("projectDescription")}
+                    name="projectDescription"
+                    rows="3">{data?.description}</textarea
+                >
+            </div>
 
-                <div>
-                    <label for="projectDescription">Description</label>
-                    <textarea
-                        id="projectDescription"
-                        name="projectDescription"
-                        rows="3">{data?.description}</textarea
-                    >
-                </div>
-
-                <div>
-                    <Button
-                        type="submit"
-                        disabled={action === "add" &&
-                            noExistProject.length === 0}
-                    >
-                        {action === "add" ? "Connect project" : "Save changes"}
-                    </Button>
-                    <Button type="button" commandfor={id} command="close"
-                        >Cancel</Button
-                    >
-                </div>
-            </form>
-        </section>
+            <div>
+                <Button
+                    type="submit"
+                    disabled={action === "add" &&
+                        noExistProject.length === 0}
+                >
+                    {action === "add" ? "Connect project" : "Save changes"}
+                </Button>
+                <Button type="button" commandfor={id} command="close"
+                    >Cancel</Button
+                >
+            </div>
+        </form>
     </inline-element>
 </Modal>
 
@@ -92,33 +93,24 @@ const data: Project | undefined = Astro.props.data;
     class InlineElement extends HTMLElement {
         connectedCallback() {
             const form = this.querySelector("form");
-            const action = form.dataset.action;
-            form.addEventListener("submit", async (e) => {
-                e.preventDefault();
-                window.SetLoading(true);
+            if (!form) return;
+
+            form.addEventListener("submit", (event) => {
+                event.preventDefault();
                 const payload: any = Object.fromEntries(
                     new FormData(form).entries()
                 );
+                const action = form.dataset.action;
 
-                if (action === "add") {
-                    const error = await window.ActionError(
-                        actions.Project.Add(payload)
-                    );
-                    window.SetLoading(false);
-                    if (error) return window.Alert(error);
-                    location.reload();
-                } else {
+                (window as any).SubmitForm(form, () => {
+                    if (action === "add") return actions.Project.Add(payload);
                     payload.projectID = form.dataset.project;
-                    const error = await window.ActionError(
-                        actions.Project.Edit(payload)
-                    );
-                    window.SetLoading(false);
-                    if (error) return window.Alert(error);
-                    location.reload();
-                }
+                    return actions.Project.Edit(payload);
+                });
             });
         }
     }
+
     if (!customElements.get("inline-element"))
         customElements.define("inline-element", InlineElement);
 </script>

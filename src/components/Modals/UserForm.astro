@@ -10,49 +10,59 @@ import "@/styles/modal.scss";
 const action: string = Astro.props.action;
 const id: string = Astro.props.id || GenerateID("modal");
 const text = Astro.props.text;
+const triggerLabel = Astro.props.triggerLabel ?? text;
 const data: User | undefined = Astro.props.data;
+const fieldId = (name: string) => `${id}-${name}`;
+const title = action === "add" ? "Add user" : "Edit user";
+const description =
+    action === "add"
+        ? "Register a person by name and email."
+        : "Update the display name. Email is the identity key and cannot be changed here.";
 ---
 
-<Modal id={id}>
-    <label slot="button"> {text}</label>
+<Modal
+    id={id}
+    text={text}
+    triggerLabel={triggerLabel}
+    title={title}
+    description={description}
+>
     <inline-element>
-        <section>
-            <form data-action={action} data-email={data?.email}>
-                <div>
-                    <label for="userName">User Name</label>
-                    <Input
-                        id="userName"
-                        name="userName"
-                        autocomplete="off"
-                        value={data?.name}
-                        required
-                    />
-                </div>
+        <form data-action={action} data-email={data?.email}>
+            <div>
+                <label for={fieldId("userName")}>Name</label>
+                <Input
+                    id={fieldId("userName")}
+                    name="userName"
+                    autocomplete="off"
+                    value={data?.name}
+                    required
+                />
+            </div>
 
-                <div>
-                    <label for="email">Email</label>
-                    <Input
-                        id="email"
-                        name="email"
-                        type="email"
-                        autocomplete="off"
-                        value={data?.email}
-                        readonly={action === "edit"}
-                        tabindex={action === "edit" ? -1 : undefined}
-                        required
-                    />
-                </div>
+            <div>
+                <label for={fieldId("email")}>Email</label>
+                <Input
+                    id={fieldId("email")}
+                    name="email"
+                    type="email"
+                    autocomplete="off"
+                    value={data?.email}
+                    readonly={action === "edit"}
+                    tabindex={action === "edit" ? -1 : undefined}
+                    required
+                />
+            </div>
 
-                <div>
-                    <Button type="submit">
-                        {action === "add" ? "Add User" : "Save changes"}
-                    </Button>
-                    <Button type="button" commandfor={id} command="close"
-                        >Cancel</Button
-                    >
-                </div>
-            </form>
-        </section>
+            <div>
+                <Button type="submit">
+                    {action === "add" ? "Add user" : "Save changes"}
+                </Button>
+                <Button type="button" commandfor={id} command="close"
+                    >Cancel</Button
+                >
+            </div>
+        </form>
     </inline-element>
 </Modal>
 
@@ -62,25 +72,24 @@ const data: User | undefined = Astro.props.data;
     class InlineElement extends HTMLElement {
         connectedCallback() {
             const form = this.querySelector("form");
-            const action = form.dataset.action;
-            form.addEventListener("submit", async (e) => {
-                e.preventDefault();
-                window.SetLoading(true);
+            if (!form) return;
+
+            form.addEventListener("submit", (event) => {
+                event.preventDefault();
                 const payload: any = Object.fromEntries(
                     new FormData(form).entries()
                 );
+                const action = form.dataset.action;
 
-                const call =
-                    action === "add"
+                (window as any).SubmitForm(form, () => {
+                    return action === "add"
                         ? actions.User.Add(payload)
                         : actions.User.Edit(payload);
-                const error = await window.ActionError(call);
-                window.SetLoading(false);
-                if (error) return window.Alert(error);
-                location.reload();
+                });
             });
         }
     }
+
     if (!customElements.get("inline-element"))
         customElements.define("inline-element", InlineElement);
 </script>
